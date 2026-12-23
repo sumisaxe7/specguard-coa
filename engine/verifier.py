@@ -126,6 +126,7 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
         "material_name": "Paracetamol (Acetaminophen) API — Grade USP/EP",
         "spec_code": "MS-API-014 (Rev 4.2)",
         "category": "Pharma API",
+        "cas_number": "103-90-2",
         "required_pharmacopeia": ["USP", "EP"],
         "min_shelf_life_pct": 75.0,
         "required_storage_temp": "15°C – 25°C (Dry, Tightly Closed)",
@@ -145,6 +146,7 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
         "material_name": "Microcrystalline Cellulose (MCC PH-102) Excipient",
         "spec_code": "MS-EXC-029 (Rev 2.1)",
         "category": "Pharma Excipient",
+        "cas_number": "9004-34-6",
         "required_pharmacopeia": ["USP-NF", "USP", "Ph.Eur", "EP"],
         "min_shelf_life_pct": 75.0,
         "required_storage_temp": "15°C – 30°C (Moisture Protected)",
@@ -163,6 +165,7 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
         "material_name": "Isopropyl Alcohol (IPA) — Pharma / Specialty Grade",
         "spec_code": "MS-CHM-008 (Rev 3.0)",
         "category": "Specialty Chemical",
+        "cas_number": "67-63-0",
         "required_pharmacopeia": ["IP", "BP", "USP"],
         "min_shelf_life_pct": 70.0,
         "required_storage_temp": "Flammable Store (< 25°C, Grounded Drums)",
@@ -188,6 +191,19 @@ def verify_iqc_bundle(
     checks: List[Dict[str, Any]] = []
 
     # 1. Pharmacopeia Grade Cross-Reference
+    req_cas = str(master_spec.get("cas_number") or "").strip()
+    coa_cas = str(extracted_coa.get("cas_number") or "").strip()
+    if req_cas and coa_cas:
+        cas_ok = req_cas == coa_cas
+        checks.append({
+            "category": "Identity / CAS",
+            "check": f"CAS Registry Number ({req_cas})",
+            "expected": req_cas,
+            "observed": coa_cas,
+            "status": "PASS" if cas_ok else "OOS",
+            "note": "CAS number matches Master Spec." if cas_ok else f"CAS MISMATCH: Expected {req_cas}, CoA states {coa_cas}!",
+        })
+
     req_pharm = [p.upper() for p in (master_spec.get("required_pharmacopeia") or [])]
     coa_pharm = str(extracted_coa.get("pharmacopeia_grade") or "").upper()
     if req_pharm:

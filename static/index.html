@@ -30,6 +30,13 @@
     .pill-link { background: rgba(14,165,233,0.14); border-color: rgba(56,189,248,0.45); color: #7dd3fc; cursor: pointer; }
     .pill-link:hover { background: rgba(14,165,233,0.25); color: #fff; }
     .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .chat-log { background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; max-height: 210px; overflow-y: auto; margin-bottom: 10px; font-size: 0.81rem; }
+    .chat-msg { margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; }
+    .chat-msg.user { background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3); color: #e0f2fe; }
+    .chat-msg.ai { background: rgba(20,184,166,0.12); border: 1px solid rgba(20,184,166,0.3); color: #ccfbf1; }
+    .chip-btn { background: var(--card-2); border: 1px solid var(--border); color: #94a3b8; font-size: 0.73rem; padding: 4px 9px; border-radius: 999px; font-weight: 500; }
+    .chip-btn:hover { border-color: var(--accent); color: #fff; }
+    .draft-banner { background: rgba(245,158,11,0.13); border: 1px solid rgba(245,158,11,0.5); color: #fde68a; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; margin-bottom: 12px; }
     .tab-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
     .tab-btn.active { background: linear-gradient(135deg, rgba(13,148,136,0.28), rgba(2,132,199,0.28)); border-color: var(--accent); color: #fff; }
     .tab-pane { display: none; }
@@ -120,6 +127,7 @@
 
     <div class="nav-tabs">
       <button class="tab-btn active" onclick="switchTab('workbench', this)">🧪 Incoming IQC Workbench</button>
+      <button class="tab-btn" onclick="switchTab('specs', this)">📋 Master Spec Studio (RMS Upload &amp; AI Chat)</button>
       <button class="tab-btn" onclick="switchTab('scorecards', this)">📊 Supplier Scorecards (Predictive QA)</button>
       <button class="tab-btn" onclick="switchTab('audit', this)">🔒 ALCOA+ / 21 CFR Part 11 Audit Trail</button>
     </div>
@@ -282,6 +290,98 @@
       </div>
     </div>
 
+    <!-- TAB 1B: MASTER SPEC STUDIO (RMS UPLOAD & AI CHAT) -->
+    <div id="tab-specs" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Ingest Buyer Raw Material Spec (PDF, Word, Excel, CSV, Image)</h2>
+          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
+            Upload any existing plant RMS document (<code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, <code>.csv</code>, or scan). SpecGuard converts it into structured pass/fail rules for QA approval.
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="col">
+              <label for="rmsFile">Buyer RMS File (PDF / Word / Excel / CSV / Image)</label>
+              <input id="rmsFile" type="file" accept=".pdf,.docx,.xlsx,.csv,.txt,application/pdf,image/*" />
+            </div>
+            <div>
+              <button id="ingestRmsBtn" onclick="ingestRmsFile()">📥 Convert RMS to Rules</button>
+            </div>
+          </div>
+          <div class="row" style="padding-top:10px; border-top:1px solid var(--border);">
+            <div class="col">
+              <label for="studioSpecSelect">Or Load Existing Master Spec into Draft Editor</label>
+              <select id="studioSpecSelect" onchange="loadSpecIntoStudio(this.value)"></select>
+            </div>
+            <div>
+              <button class="btn-ghost" onclick="createBlankSpecDraft()">➕ Blank New RMS</button>
+            </div>
+          </div>
+          <div id="studioStatusMsg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>2. AI Spec Assistant (Create or Edit RMS via Chat)</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="chip-btn" onclick="useSpecPrompt('Create a new Ibuprofen API USP/EP spec (CAS 15687-27-1) with Assay 98.5-101.0%, LOD NMT 0.5%, Heavy Metals NMT 10 ppm, and Nitrosamine declaration')">✨ New Ibuprofen USP RMS</button>
+            <button class="chip-btn" onclick="useSpecPrompt('Tighten Loss on Drying max to 0.40% and require 80% remaining shelf life')">✨ Tighten LOD &rarr; 0.40%</button>
+            <button class="chip-btn" onclick="useSpecPrompt('Add Residual Solvents (Methanol) NMT 3000 ppm and pH 5.5 - 7.0')">✨ Add Residual Solvents</button>
+          </div>
+          <div id="specChatLog" class="chat-log">
+            <div class="chat-msg ai"><strong>Spec Assistant:</strong> Ask me to create a new Raw Material Specification from scratch or modify the active draft below. Every change stays in Draft until you click <em>Approve &amp; Save</em>.</div>
+          </div>
+          <div class="row">
+            <div class="col">
+              <input id="specChatInput" type="text" placeholder="e.g. Create Metformin HCl USP RMS or tighten Heavy Metals to 5 ppm..." onkeydown="if(event.key==='Enter') sendSpecChat();" />
+            </div>
+            <div>
+              <button id="specChatBtn" onclick="sendSpecChat()">✨ Draft via AI</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DRAFT MASTER SPEC REVIEW & APPROVAL -->
+      <div class="card">
+        <h2>
+          <span>3. Draft Master Specification Review (Structured Pass/Fail Rules)</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-ghost" onclick="addStudioParamRow()" style="padding:5px 11px; font-size:0.77rem;">+ Add Parameter Row</button>
+            <button class="btn-green" onclick="approveStudioSpec()" style="padding:6px 14px; font-size:0.8rem;">✅ Approve &amp; Save Master Spec (QMS)</button>
+          </div>
+        </h2>
+        <div id="studioDraftBanner" class="draft-banner" style="display:none;">
+          ⚠️ <strong>GMP Draft Preview:</strong> Review the AI-extracted or chat-edited rules below. Nothing is live until QA clicks <strong>Approve &amp; Save Master Spec</strong>.
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <div class="col"><label>Material Name</label><input id="stMatName" type="text" /></div>
+          <div class="col" style="max-width:190px;"><label>Spec Code / Revision</label><input id="stSpecCode" type="text" /></div>
+          <div class="col" style="max-width:160px;"><label>CAS Number</label><input id="stCasNo" type="text" placeholder="e.g. 103-90-2" /></div>
+          <div class="col" style="max-width:160px;"><label>Category</label><input id="stCategory" type="text" placeholder="Pharma API" /></div>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <div class="col" style="max-width:210px;"><label>Required Pharmacopeia (comma-sep)</label><input id="stPharm" type="text" placeholder="USP, EP, IP" /></div>
+          <div class="col" style="max-width:130px;"><label>Min Shelf-Life (%)</label><input id="stShelfLife" type="number" step="any" value="75" /></div>
+          <div class="col"><label>Storage Temp / Warehouse SOP</label><input id="stStorage" type="text" /></div>
+          <div class="col"><label>Mandatory Declarations (comma-sep)</label><input id="stDecls" type="text" placeholder="BSE/TSE-Free, Nitrosamine" /></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter Name</th>
+                <th style="width:95px;">Min</th>
+                <th style="width:95px;">Max</th>
+                <th style="width:85px;">Unit</th>
+                <th>Text Tolerance (Qualitative)</th>
+                <th style="width:65px;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="studioParamsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 2: SUPPLIER SCORECARDS -->
     <div id="tab-scorecards" class="tab-pane">
       <div class="card">
@@ -398,6 +498,7 @@
     let allSpecs = [];
     let lastPayload = null;
     let pendingESignAuditId = null;
+    let studioDraftSpec = null;
 
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -410,6 +511,7 @@
       if (btn) btn.classList.add("active");
       if (name === "scorecards") loadScorecards();
       if (name === "audit") loadAuditLog();
+      if (name === "specs" && !studioDraftSpec && allSpecs.length) loadSpecIntoStudio(allSpecs[0].spec_id);
     }
 
     function toggleDrawer(id) {
@@ -435,7 +537,200 @@
       const prev = sel.value;
       sel.innerHTML = allSpecs.map(s => `<option value="${esc(s.spec_id)}">${esc(s.material_name)} (${esc(s.spec_code)})</option>`).join("");
       if (prev && allSpecs.some(s => s.spec_id === prev)) sel.value = prev;
+      const stSel = document.getElementById("studioSpecSelect");
+      if (stSel) {
+        const prevSt = stSel.value;
+        stSel.innerHTML = allSpecs.map(s => `<option value="${esc(s.spec_id)}">${esc(s.material_name)} (${esc(s.spec_code)})</option>`).join("");
+        if (prevSt && allSpecs.some(s => s.spec_id === prevSt)) stSel.value = prevSt;
+      }
       renderSpecEditor();
+    }
+
+    function loadSpecIntoStudio(specId) {
+      const sp = allSpecs.find(s => s.spec_id === specId);
+      if (!sp) return;
+      renderStudioDraft(JSON.parse(JSON.stringify(sp)), false);
+    }
+
+    function createBlankSpecDraft() {
+      renderStudioDraft({
+        spec_id: "",
+        material_name: "New Raw Material API",
+        spec_code: "MS-NEW-001 (Rev 1.0)",
+        category: "Pharma API",
+        cas_number: "",
+        required_pharmacopeia: ["USP"],
+        min_shelf_life_pct: 75,
+        required_storage_temp: "15°C – 25°C (Dry, Tightly Closed)",
+        required_declarations: ["BSE/TSE-Free"],
+        params: [
+          { key: "appearance", label: "Appearance", unit: "", min_val: null, max_val: null, expected_text: "white crystalline powder", critical: false },
+          { key: "assay", label: "Assay (on dried basis)", unit: "%", min_val: 98.5, max_val: 101.0, expected_text: null, critical: true },
+          { key: "lod", label: "Loss on Drying (LOD)", unit: "%", min_val: null, max_val: 0.5, expected_text: null, critical: true },
+        ],
+      }, true);
+    }
+
+    function renderStudioDraft(spec, isDraft) {
+      studioDraftSpec = spec;
+      document.getElementById("studioDraftBanner").style.display = isDraft ? "block" : "none";
+      document.getElementById("stMatName").value = spec.material_name || "";
+      document.getElementById("stSpecCode").value = spec.spec_code || "";
+      document.getElementById("stCasNo").value = spec.cas_number || "";
+      document.getElementById("stCategory").value = spec.category || "Pharma API";
+      document.getElementById("stPharm").value = (spec.required_pharmacopeia || []).join(", ");
+      document.getElementById("stShelfLife").value = spec.min_shelf_life_pct ?? 75;
+      document.getElementById("stStorage").value = spec.required_storage_temp || "";
+      document.getElementById("stDecls").value = (spec.required_declarations || []).join(", ");
+      const tbody = document.getElementById("studioParamsBody");
+      tbody.innerHTML = (spec.params || []).map((p, idx) => `
+        <tr data-idx="${idx}">
+          <td><input type="text" class="st-lbl" value="${esc(p.label || "")}" /></td>
+          <td><input type="number" step="any" class="st-min" value="${p.min_val ?? ""}" placeholder="—" /></td>
+          <td><input type="number" step="any" class="st-max" value="${p.max_val ?? ""}" placeholder="—" /></td>
+          <td><input type="text" class="st-unit" value="${esc(p.unit || "")}" /></td>
+          <td><input type="text" class="st-txt" value="${esc(p.expected_text || "")}" placeholder="e.g. white powder" /></td>
+          <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#fca5a5;">✕</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function addStudioParamRow() {
+      const tbody = document.getElementById("studioParamsBody");
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" class="st-lbl" placeholder="e.g. Heavy Metals (as Pb)" /></td>
+        <td><input type="number" step="any" class="st-min" placeholder="—" /></td>
+        <td><input type="number" step="any" class="st-max" placeholder="10" /></td>
+        <td><input type="text" class="st-unit" placeholder="ppm" /></td>
+        <td><input type="text" class="st-txt" placeholder="Optional text rule" /></td>
+        <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#fca5a5;">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+      document.getElementById("studioDraftBanner").style.display = "block";
+    }
+
+    function readStudioFormSpec() {
+      const mat = document.getElementById("stMatName").value.trim() || "Custom Raw Material";
+      const slug = mat.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 48) || "custom_spec";
+      const params = [];
+      document.querySelectorAll("#studioParamsBody tr").forEach(tr => {
+        const label = tr.querySelector(".st-lbl").value.trim();
+        if (!label) return;
+        const mn = tr.querySelector(".st-min").value.trim();
+        const mx = tr.querySelector(".st-max").value.trim();
+        const txt = tr.querySelector(".st-txt").value.trim();
+        params.push({
+          label,
+          min_val: mn === "" ? null : parseFloat(mn),
+          max_val: mx === "" ? null : parseFloat(mx),
+          unit: tr.querySelector(".st-unit").value.trim(),
+          expected_text: txt || null,
+          critical: mn !== "" || mx !== "",
+        });
+      });
+      return {
+        spec_id: (studioDraftSpec && studioDraftSpec.spec_id) || slug,
+        material_name: mat,
+        spec_code: document.getElementById("stSpecCode").value.trim() || "MS-CUSTOM-001 (Rev 1.0)",
+        category: document.getElementById("stCategory").value.trim() || "Pharma API",
+        cas_number: document.getElementById("stCasNo").value.trim(),
+        required_pharmacopeia: document.getElementById("stPharm").value.split(",").map(s => s.trim()).filter(Boolean),
+        min_shelf_life_pct: parseFloat(document.getElementById("stShelfLife").value) || 75,
+        required_storage_temp: document.getElementById("stStorage").value.trim(),
+        required_declarations: document.getElementById("stDecls").value.split(",").map(s => s.trim()).filter(Boolean),
+        params,
+      };
+    }
+
+    async function ingestRmsFile() {
+      const fi = document.getElementById("rmsFile");
+      const st = document.getElementById("studioStatusMsg");
+      if (!fi.files || !fi.files.length) {
+        st.innerHTML = "<span class='err'>Please select an RMS file (.pdf, .docx, .xlsx, .csv, or image) first.</span>";
+        return;
+      }
+      const btn = document.getElementById("ingestRmsBtn");
+      btn.disabled = true;
+      st.textContent = `Parsing ${fi.files[0].name} into structured pass/fail rules...`;
+      try {
+        const b64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = reject;
+          r.readAsDataURL(fi.files[0]);
+        });
+        const res = await fetch("/v1/specs/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_base64: b64, filename: fi.files[0].name }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "RMS ingestion failed");
+        renderStudioDraft(data.draft_spec, true);
+        st.innerHTML = `<span style='color:#86efac;'>✅ Converted <strong>${esc(fi.files[0].name)}</strong> into ${data.draft_spec.params.length} structured rules! Review below and click <strong>Approve &amp; Save</strong>.</span>`;
+      } catch (e) {
+        st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function useSpecPrompt(text) {
+      document.getElementById("specChatInput").value = text;
+      sendSpecChat();
+    }
+
+    async function sendSpecChat() {
+      const inp = document.getElementById("specChatInput");
+      const inst = inp.value.trim();
+      if (!inst) return;
+      const log = document.getElementById("specChatLog");
+      const btn = document.getElementById("specChatBtn");
+      log.innerHTML += `<div class="chat-msg user"><strong>You:</strong> ${esc(inst)}</div>`;
+      log.scrollTop = log.scrollHeight;
+      inp.value = "";
+      btn.disabled = true;
+      try {
+        const cur = studioDraftSpec ? readStudioFormSpec() : null;
+        const res = await fetch("/v1/specs/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instruction: inst, current_spec: cur }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Spec chat failed");
+        renderStudioDraft(data.draft_spec, true);
+        const bullets = (data.changes_summary || []).map(c => `<li>${esc(c)}</li>`).join("");
+        log.innerHTML += `<div class="chat-msg ai"><strong>Spec Assistant:</strong> ${esc(data.reply)}${bullets ? `<ul style="margin:4px 0 0; padding-left:16px;">${bullets}</ul>` : ""}</div>`;
+        log.scrollTop = log.scrollHeight;
+      } catch (e) {
+        log.innerHTML += `<div class="chat-msg" style="color:#fca5a5;">Error: ${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function approveStudioSpec() {
+      const st = document.getElementById("studioStatusMsg");
+      const spec = readStudioFormSpec();
+      spec.approved_by = document.getElementById("reviewerInput").value.trim() || "QA Manager";
+      const res = await fetch("/v1/specs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(spec),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await loadSpecs();
+        document.getElementById("specSelect").value = data.spec.spec_id;
+        document.getElementById("studioSpecSelect").value = data.spec.spec_id;
+        renderStudioDraft(data.spec, false);
+        loadAuditLog();
+        st.innerHTML = `<span style='color:#86efac;'>✅ Master Spec <strong>${esc(data.spec.material_name)}</strong> (${esc(data.spec.spec_code)}) approved, saved, and logged in ALCOA+ Audit Trail!</span>`;
+      } else {
+        st.innerHTML = `<span class="err">${esc(data.detail || "Save failed")}</span>`;
+      }
     }
 
     function renderSpecEditor() {

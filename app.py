@@ -19,6 +19,7 @@ from PIL import Image
 
 from engine.extractor import CoAExtractor
 from engine.samples import DEMO_COA_CASES, HISTORICAL_BATCHES, SEED_SUPPLIER_HISTORY
+from engine.spec_builder import SpecBuilder, normalize_spec_dict
 from engine.verifier import (
     DEFAULT_MASTER_SPECS,
     build_erp_release_payload,
@@ -49,6 +50,7 @@ app.add_middleware(
 )
 
 extractor = CoAExtractor()
+spec_builder = SpecBuilder(extractor)
 
 
 def _now_ist() -> str:
@@ -185,11 +187,24 @@ class SpecUpdateRequest(BaseModel):
     material_name: str
     spec_code: str = "MS-CUSTOM-001"
     category: str = "Pharma API"
+    cas_number: Optional[str] = ""
     required_pharmacopeia: Optional[List[str]] = None
     min_shelf_life_pct: Optional[float] = 75.0
     required_storage_temp: Optional[str] = None
     required_declarations: Optional[List[str]] = None
+    approved_by: Optional[str] = None
     params: List[Dict[str, Any]]
+
+
+class SpecIngestRequest(BaseModel):
+    file_base64: str
+    filename: str = "raw_material_spec.pdf"
+
+
+class SpecChatRequest(BaseModel):
+    instruction: str
+    current_spec: Optional[Dict[str, Any]] = None
+    spec_id: Optional[str] = None
 
 
 class ESignRequest(BaseModel):
@@ -236,9 +251,57 @@ def list_specs():
 def upsert_spec(req: SpecUpdateRequest):
     specs = _load_specs()
     existing = specs.get(req.spec_id, {})
-    merged = {**existing, **{k: v for k, v in req.model_dump().items() if v is not None}}
+    merged = {**existing, **{k: v for k, v in req.model_dump().items() if v is not None and k != "approved_by"}}
+    merged = normalize_spec_dict(merged, fallback_id=req.spec_id)
     _save_spec(merged)
+    if req.approved_by:
+        _append_audit({
+            "source": "spec_studio",
+            "reviewer": req.approved_by,
+            "spec_id": merged["spec_id"],
+            "material": merged["material_name"],
+            "supplier": "Internal Master Spec (QMS)",
+            "batch_no": merged["spec_code"],
+            "doc_sha256": hashlib.sha256(json.dumps(merged, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper(),
+            "verdict": "MASTER SPEC APPROVED",
+            "verdict_code": "GREEN",
+            "oos": 0,
+            "oot": 0,
+        })
     return {"status": "saved", "spec": merged}
+
+
+@app.post("/v1/specs/ingest")
+def ingest_rms_spec(req: SpecIngestRequest):
+    raw_b64 = req.file_base64.split(",", 1)[-1].strip()
+    try:
+        blob = base64.b64decode(raw_b64)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 file: {exc}") from exc
+    try:
+        draft_spec = spec_builder.ingest_document(blob, req.filename)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not parse RMS file: {exc}") from exc
+    return {
+        "status": "DRAFT_READY",
+        "requires_qa_approval": True,
+        "filename": req.filename,
+        "draft_spec": draft_spec,
+    }
+
+
+@app.post("/v1/specs/chat")
+def chat_build_spec(req: SpecChatRequest):
+    cur = req.current_spec
+    if cur is None and req.spec_id:
+        cur = _load_specs().get(req.spec_id)
+    try:
+        res = spec_builder.chat_edit_spec(req.instruction, cur)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"status": "DRAFT_READY", **res}
 
 
 @app.get("/v1/demos")
