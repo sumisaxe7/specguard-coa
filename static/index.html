@@ -22,7 +22,9 @@
     body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
     .wrap { max-width: 1220px; margin: 0 auto; padding: 20px 20px 64px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none; color: inherit; }
+    .brand:hover h1 { color: #5eead4; }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; position: sticky; top: 0; background: var(--bg); z-index: 20; padding-top: 8px; }
     .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0d9488, #0284c7); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; color: #fff; }
     h1 { margin: 0; font-size: 1.32rem; color: #f8fafc; }
     .sub { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
@@ -112,13 +114,13 @@
 <body>
   <div class="wrap">
     <div class="topbar">
-      <div class="brand">
+      <a href="#workbench" class="brand" onclick="switchTab('workbench'); return false;" title="Return to Incoming IQC Workbench (Home)">
         <div class="logo">SG</div>
         <div>
           <h1>SpecGuard AI — Pharma &amp; Chemical IQC Platform</h1>
           <div class="sub">Smart Unit/Pharmacopeia Normalization &middot; Multi-Doc IQC Bundle &middot; Predictive Supplier Scorecards &middot; 21 CFR Part 11 &amp; SAP QM</div>
         </div>
-      </div>
+      </a>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <span class="pill">21 CFR Part 11 / ALCOA+ Ready</span>
         <a href="/supplier" target="_blank" class="pill pill-link">🚚 Supplier Pre-Shipment Portal &rarr;</a>
@@ -126,10 +128,10 @@
     </div>
 
     <div class="nav-tabs">
-      <button class="tab-btn active" onclick="switchTab('workbench', this)">🧪 Incoming IQC Workbench</button>
-      <button class="tab-btn" onclick="switchTab('specs', this)">📋 Master Spec Studio (RMS Upload &amp; AI Chat)</button>
-      <button class="tab-btn" onclick="switchTab('scorecards', this)">📊 Supplier Scorecards (Predictive QA)</button>
-      <button class="tab-btn" onclick="switchTab('audit', this)">🔒 ALCOA+ / 21 CFR Part 11 Audit Trail</button>
+      <button class="tab-btn active" data-tab="workbench" onclick="switchTab('workbench')">🏠 Incoming IQC Workbench</button>
+      <button class="tab-btn" data-tab="specs" onclick="switchTab('specs')">📋 Master Spec Studio (RMS Upload &amp; AI Chat)</button>
+      <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">📊 Supplier Scorecards (Predictive QA)</button>
+      <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">🔒 ALCOA+ / 21 CFR Part 11 Audit Trail</button>
     </div>
 
     <!-- TAB 1: INCOMING IQC WORKBENCH -->
@@ -292,6 +294,10 @@
 
     <!-- TAB 1B: MASTER SPEC STUDIO (RMS UPLOAD & AI CHAT) -->
     <div id="tab-specs" class="tab-pane">
+      <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:5px 12px; font-size:0.78rem;">&larr; Back to Incoming IQC Workbench (Home)</button>
+        <span style="font-size:0.78rem; color:var(--muted);">Master Spec Studio &middot; Draft &rarr; QA Approve</span>
+      </div>
       <div class="grid-2">
         <div class="card">
           <h2>1. Ingest Buyer Raw Material Spec (PDF, Word, Excel, CSV, Image)</h2>
@@ -387,7 +393,10 @@
       <div class="card">
         <h2>
           <span>Quarterly Supplier Quality Scorecards &amp; Risk Ranking (Predictive QA)</span>
-          <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh Scorecards</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:4px 10px; font-size:0.76rem;">&larr; Back to Home</button>
+            <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh Scorecards</button>
+          </div>
         </h2>
         <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
           Automatically computed from every verified incoming CoA and Supplier Portal pre-check. Suppliers with rising OOT drift or OOS failures drop to Watchlist / High Risk automatically.
@@ -418,7 +427,10 @@
       <div class="card">
         <h2>
           <span>ALCOA+ Immutable Audit Trail &amp; 21 CFR Part 11 Electronic Signatures</span>
-          <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:4px 10px; font-size:0.76rem;">&larr; Back to Home</button>
+            <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh</button>
+          </div>
         </h2>
         <div style="overflow-x:auto;">
           <table>
@@ -504,15 +516,25 @@
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
 
-    function switchTab(name, btn) {
+    function switchTab(name, updateHash = true) {
+      const valid = ["workbench", "specs", "scorecards", "audit"];
+      const target = valid.includes(name) ? name : "workbench";
       document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById("tab-" + name).classList.add("active");
-      if (btn) btn.classList.add("active");
-      if (name === "scorecards") loadScorecards();
-      if (name === "audit") loadAuditLog();
-      if (name === "specs" && !studioDraftSpec && allSpecs.length) loadSpecIntoStudio(allSpecs[0].spec_id);
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+      document.getElementById("tab-" + target).classList.add("active");
+      if (updateHash && window.location.hash !== "#" + target) {
+        window.history.pushState(null, "", "#" + target);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (target === "scorecards") loadScorecards();
+      if (target === "audit") loadAuditLog();
+      if (target === "specs" && !studioDraftSpec && allSpecs.length) loadSpecIntoStudio(allSpecs[0].spec_id);
     }
+
+    window.addEventListener("popstate", () => {
+      const h = (window.location.hash || "#workbench").replace("#", "");
+      switchTab(h, false);
+    });
 
     function toggleDrawer(id) {
       const el = document.getElementById(id);
@@ -528,6 +550,8 @@
       await loadDemos();
       await loadAuditLog();
       await loadScorecards();
+      const initialTab = (window.location.hash || "#workbench").replace("#", "");
+      if (initialTab && initialTab !== "workbench") switchTab(initialTab, false);
     }
 
     async function loadSpecs() {
