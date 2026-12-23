@@ -4,72 +4,75 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SpecGuard AI — Supplier Pre-Shipment Gate Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
   <style>
     :root {
-      --bg: #0b1220;
-      --card: #131c31;
-      --card-2: #0f172a;
-      --border: #26344d;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
+      --bg: #f1f4f1; --card: #ffffff; --card-2: #f7f9f7; --border: #dae1dc; --ink: #0c1a1e;
+      --text: #0f1d20; --text-2: #3c4b4e; --muted: #64757a; --accent: #1238e0; --accent-bg: #e9edfe;
+      --green: #0b7a4b; --green-bg: #e3f4eb; --amber: #9a5400; --amber-bg: #fff1d6; --red: #c8201e; --red-bg: #fdebe9;
+      --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+      --display: "Bricolage Grotesque", "IBM Plex Sans", -apple-system, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0d9488); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
-    h1 { margin: 0; font-size: 1.3rem; }
-    .sub { font-size: 0.82rem; color: var(--muted); }
-    .back-link { font-size: 0.78rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: #cbd5e1; text-decoration: none; }
-    .back-link:hover { border-color: var(--accent); color: #fff; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 10px; font-size: 1rem; color: #e2e8f0; }
-    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-    select, input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.87rem; }
-    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
-    .col { flex: 1; min-width: 180px; }
-    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 700; font-size: 0.86rem; background: linear-gradient(135deg, #0284c7, #0d9488); color: #fff; }
-    button:hover { opacity: 0.92; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+    button, input, select { font-family: inherit; }
+    code { font-family: var(--mono); font-size: 0.92em; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font: 600 1.06rem/1.3 var(--display); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 5px; font-weight: 500; }
+    select, input[type="text"], input[type="file"], input[type="number"], input[type="password"] {
+      width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid #c3cdc7; background: #fff; color: var(--text); font-size: 0.9rem;
+    }
+    button { cursor: pointer; border: 1px solid transparent; border-radius: 7px; padding: 10px 16px; font-weight: 600; font-size: 0.88rem; background: var(--accent); color: #fff; }
+    button:hover { background: #0c2bb5; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-ghost { background: var(--card-2); border: 1px solid var(--border); color: #cbd5e1; font-weight: 600; padding: 8px 12px; font-size: 0.8rem; }
-    .btn-ghost:hover { border-color: var(--accent); color: #fff; }
-    .gate-box { border-radius: 12px; padding: 18px 20px; border: 2px solid; margin-bottom: 16px; }
-    .gate-box.CLEARED_TO_SHIP { background: rgba(34,197,94,0.13); border-color: var(--green); }
-    .gate-box.SHIPMENT_BLOCKED { background: rgba(239,68,68,0.13); border-color: var(--red); }
-    .gate-title { font-size: 1.25rem; font-weight: 800; }
-    .gate-box.CLEARED_TO_SHIP .gate-title { color: #86efac; }
-    .gate-box.SHIPMENT_BLOCKED .gate-title { color: #fca5a5; }
-    .gate-pass-pill { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 8px; background: #14532d; border: 1px solid #22c55e; color: #dcfce7; font-family: monospace; font-size: 1rem; font-weight: 800; }
-    ul.block-list { margin: 10px 0 0; padding-left: 18px; color: #fecaca; font-size: 0.86rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; }
-    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; background: var(--card-2); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
-    .badge.PASS { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
-    .badge.OOS { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
-    .badge.OOT { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
-    .status-msg { font-size: 0.84rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+    .btn-ghost { background: #fff; border-color: #c3cdc7; color: var(--text); }
+    .btn-ghost:hover { background: var(--card-2); border-color: var(--ink); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 11px 10px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+    tbody tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font: 600 0.76rem/1.6 var(--mono); white-space: nowrap; }
+    .badge.PASS, .badge.PREFERRED { background: var(--green-bg); color: var(--green); }
+    .badge.OOS, .badge.HIGH { background: var(--red); color: #fff; }
+    .badge.OOT, .badge.WATCHLIST { background: var(--amber-bg); color: var(--amber); }
+    .badge.MISSING, .badge.REVIEW { background: #e6ebe8; color: var(--text-2); }
+    .status-msg { font-size: 0.86rem; color: var(--accent); margin-top: 10px; min-height: 20px; }
+    .err { color: var(--red); }
+    @media (prefers-reduced-motion: no-preference) { button, .tab-btn, .demo-btn { transition: background 0.15s, border-color 0.15s; } }
+
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px 60px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 22px 0; }
+    .brand { display: flex; align-items: center; gap: 11px; } .logo { width: 34px; height: 34px; flex: none; }
+    h1 { margin: 0; font: 700 1.2rem/1.1 var(--display); } .sub { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .back-link { font-size: 0.86rem; color: var(--accent); }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; } .col { flex: 1; min-width: 180px; }
+    .gate-box { border-radius: 10px; padding: 26px 28px; margin-bottom: 16px; color: #fff; }
+    .gate-box.CLEARED_TO_SHIP { background: var(--green); } .gate-box.SHIPMENT_BLOCKED { background: var(--red); }
+    .gate-title { font: 700 2.1rem/1.1 var(--display); letter-spacing: -0.01em; }
+    .gate-pass-pill { display: inline-block; margin-top: 12px; padding: 8px 14px; border-radius: 7px; background: #fff; color: var(--green); font: 600 1rem var(--mono); }
+    ul.block-list { margin: 14px 0 0; padding-left: 18px; font-size: 0.95rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
       <a href="/" class="brand" style="text-decoration:none; color:inherit;" title="Return to Buyer QA Workbench">
-        <div class="logo">🚚</div>
+        <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div>
-          <h1>SpecGuard AI — Supplier Pre-Shipment Gate Portal</h1>
-          <div class="sub">Pre-validate your Certificate of Analysis against the Buyer's Master Specification before dispatching goods</div>
+          <h1>SpecGuard AI supplier portal</h1>
+          <div class="sub">Check your batch against the buyer's specification before you load the truck</div>
         </div>
       </a>
-      <a href="/" class="back-link">&larr; Back to Buyer QA Workbench (Home)</a>
+      <a href="/" class="back-link">Go to the buyer workbench</a>
     </div>
 
     <div class="card">
-      <h2>Submit Batch CoA for Pre-Dispatch Gate Clearance</h2>
+      <h2>Check a batch before dispatch</h2>
       <div class="row">
         <div class="col">
           <label for="specSelect">Buyer Material Specification</label>
@@ -77,7 +80,7 @@
         </div>
         <div class="col">
           <label for="supplierName">Supplier Company Name</label>
-          <input id="supplierName" type="text" placeholder="e.g. Sahyadri Excipients Ltd." />
+          <input id="supplierName" type="text" placeholder="e.g. Your Company Ltd." />
         </div>
       </div>
       <div class="row">
@@ -95,11 +98,11 @@
         </div>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <button id="checkBtn" onclick="runUploadPrecheck()">🚚 Run Pre-Shipment Gate Check</button>
+        <button id="checkBtn" onclick="runUploadPrecheck()">Check this batch</button>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-ghost" onclick="runSamplePrecheck('mcc_clean_release', 'mcc_ph102_excipient')">✅ Demo: Clean Batch (Should Clear)</button>
-          <button class="btn-ghost" onclick="runSamplePrecheck('paracetamol_vendor_trap', 'paracetamol_api_usp')">🛑 Demo: OOS Trap (Should Block)</button>
-          <button class="btn-ghost" onclick="runSamplePrecheck('ipa_unit_conversion_trap', 'ipa_pharma_solvent')">🛑 Demo: Unit + Shelf-Life Block</button>
+          <button class="btn-ghost" onclick="runSamplePrecheck('mcc_clean_release', 'mcc_ph102_excipient')">Sample: clean batch</button>
+          <button class="btn-ghost" onclick="runSamplePrecheck('paracetamol_vendor_trap', 'paracetamol_api_usp')">Sample: spec trap</button>
+          <button class="btn-ghost" onclick="runSamplePrecheck('ipa_unit_conversion_trap', 'ipa_pharma_solvent')">Sample: units and shelf life</button>
         </div>
       </div>
       <div id="statusMsg" class="status-msg"></div>
@@ -108,13 +111,13 @@
     <div id="gateResultWrap" style="display:none;">
       <div id="gateBox" class="gate-box">
         <div id="gateTitle" class="gate-title"></div>
-        <div id="gateSub" style="font-size:0.88rem; margin-top:4px; color:#e2e8f0;"></div>
+        <div id="gateSub" style="font-size:0.88rem; margin-top:6px;"></div>
         <div id="gatePassArea"></div>
         <ul id="blockList" class="block-list" style="display:none;"></ul>
       </div>
 
       <div class="card">
-        <h2>Pre-Shipment Verification Breakdown</h2>
+        <h2>Check by check</h2>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>Parameter / IQC Check</th><th>Buyer Requirement</th><th>Your Batch Result</th><th>Status</th><th>Note</th></tr></thead>
@@ -157,7 +160,7 @@
         st.textContent = "";
         renderGateResult(data);
       } catch (e) {
-        st.innerHTML = `<span style="color:#fca5a5;">${esc(e.message)}</span>`;
+        st.innerHTML = `<span style="color:#c8201e;">${esc(e.message)}</span>`;
       }
     }
 
@@ -165,7 +168,7 @@
       const fi = document.getElementById("coaFile");
       const st = document.getElementById("statusMsg");
       if (!fi.files || !fi.files.length) {
-        st.innerHTML = '<span style="color:#fca5a5;">Select a CoA PDF/Image or click one of the 1-click Demo buttons.</span>';
+        st.innerHTML = '<span style="color:#c8201e;">Select a CoA PDF/Image or click one of the 1-click Demo buttons.</span>';
         return;
       }
       const btn = document.getElementById("checkBtn");
@@ -195,7 +198,7 @@
         st.textContent = "";
         renderGateResult(data);
       } catch (e) {
-        st.innerHTML = `<span style="color:#fca5a5;">${esc(e.message)}</span>`;
+        st.innerHTML = `<span style="color:#c8201e;">${esc(e.message)}</span>`;
       } finally {
         btn.disabled = false;
       }
@@ -207,8 +210,8 @@
       box.className = "gate-box " + data.gate_status;
       const cleared = data.gate_status === "CLEARED_TO_SHIP";
       document.getElementById("gateTitle").textContent = cleared
-        ? "🟢 CLEARED TO SHIP — BUYER SPEC VERIFIED"
-        : "🔴 SHIPMENT BLOCKED — DO NOT DISPATCH";
+        ? "Cleared to ship"
+        : "Shipment blocked";
       document.getElementById("gateSub").textContent = cleared
         ? `Batch ${data.coa.batch_no || "N/A"} (${data.coa.material_name || data.spec.material_name}) complies with Buyer Master Spec ${data.spec.spec_code}. Attach the Gate Pass ID below to your dispatch invoice.`
         : `Batch ${data.coa.batch_no || "N/A"} failed Buyer Master Spec ${data.spec.spec_code}. Dispatching this lot will result in warehouse rejection and return freight costs.`;
@@ -228,7 +231,7 @@
 
       const rows = [];
       (data.report.iqc_checks || []).forEach(c => {
-        rows.push(`<tr><td><strong>[${esc(c.category)}] ${esc(c.check)}</strong></td><td>${esc(c.expected)}</td><td>${esc(c.observed)}</td><td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td><td style="font-size:0.79rem;">${esc(c.note)}</td></tr>`);
+        rows.push(`<tr><td><strong>[${esc(c.category)}] ${esc(c.check)}</strong></td><td>${esc(c.expected)}</td><td>${esc(c.observed)}</td><td><span class="badge ${esc(c.status)}">${c.status === "OOT" ? "REVIEW" : esc(c.status)}</span></td><td style="font-size:0.79rem;">${esc(c.note)}</td></tr>`);
       });
       (data.report.findings || []).forEach(f => {
         rows.push(`<tr><td><strong>${esc(f.parameter)}</strong></td><td>${esc(f.internal_spec)}</td><td>${esc(f.coa_result)}</td><td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td><td style="font-size:0.79rem;">${esc(f.reason)}</td></tr>`);

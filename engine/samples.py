@@ -26,12 +26,12 @@ HISTORICAL_BATCHES: Dict[str, List[Dict[str, Any]]] = {
 
 # Seed quarterly history so Supplier Scorecard tab looks realistic on Day 1
 SEED_SUPPLIER_HISTORY: List[Dict[str, Any]] = [
-    {"supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)", "material_name": "Paracetamol API", "date": "2026-10-30", "oos": 0, "oot": 1},
-    {"supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)", "material_name": "Paracetamol API", "date": "2026-11-28", "oos": 0, "oot": 1},
-    {"supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)", "material_name": "MCC PH-102", "date": "2026-10-18", "oos": 0, "oot": 0},
-    {"supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)", "material_name": "MCC PH-102", "date": "2026-11-21", "oos": 0, "oot": 0},
-    {"supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)", "material_name": "IPA Pharma Grade", "date": "2026-10-12", "oos": 0, "oot": 0},
-    {"supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)", "material_name": "IPA Pharma Grade", "date": "2026-11-19", "oos": 1, "oot": 0},
+    {"supplier_name": "Sample Supplier Pvt. Ltd.", "material_name": "Paracetamol API", "date": "2026-10-30", "oos": 0, "oot": 1},
+    {"supplier_name": "Sample Supplier Pvt. Ltd.", "material_name": "Paracetamol API", "date": "2026-11-28", "oos": 0, "oot": 1},
+    {"supplier_name": "Sample Excipients Ltd.", "material_name": "MCC PH-102", "date": "2026-10-18", "oos": 0, "oot": 0},
+    {"supplier_name": "Sample Excipients Ltd.", "material_name": "MCC PH-102", "date": "2026-11-21", "oos": 0, "oot": 0},
+    {"supplier_name": "Sample Solvents Co.", "material_name": "IPA Pharma Grade", "date": "2026-10-12", "oos": 0, "oot": 0},
+    {"supplier_name": "Sample Solvents Co.", "material_name": "IPA Pharma Grade", "date": "2026-11-19", "oos": 1, "oot": 0},
 ]
 
 
@@ -53,7 +53,7 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
         },
         "coa": {
             "material_name": "Paracetamol BP/USP/IP Micronized",
-            "supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)",
+            "supplier_name": "Sample Supplier Pvt. Ltd.",
             "batch_no": "PARA-26-132",
             "mfg_date": "2026-12-02",
             "exp_date": "2029-12-01",
@@ -87,7 +87,7 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
         },
         "coa": {
             "material_name": "Microcrystalline Cellulose PH-102",
-            "supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)",
+            "supplier_name": "Sample Excipients Ltd.",
             "batch_no": "MCC-26-489",
             "mfg_date": "2026-12-05",
             "exp_date": "2029-12-04",
@@ -120,7 +120,7 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
         },
         "coa": {
             "material_name": "Isopropyl Alcohol (IPA) 99.5% Pharma Grade",
-            "supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)",
+            "supplier_name": "Sample Solvents Co.",
             "batch_no": "IPA-26-774",
             "mfg_date": "2026-03-15",
             "exp_date": "2028-03-14",

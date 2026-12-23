@@ -4,171 +4,164 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SpecGuard AI — Pharma &amp; Chemical IQC Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
   <style>
     :root {
-      --bg: #0b1220;
-      --card: #131c31;
-      --card-2: #0f172a;
-      --border: #26344d;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #14b8a6;
-      --blue: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #f1f4f1; --card: #ffffff; --card-2: #f7f9f7; --border: #dae1dc; --ink: #0c1a1e;
+      --text: #0f1d20; --text-2: #3c4b4e; --muted: #64757a; --accent: #1238e0; --accent-bg: #e9edfe;
+      --green: #0b7a4b; --green-bg: #e3f4eb; --amber: #9a5400; --amber-bg: #fff1d6; --red: #c8201e; --red-bg: #fdebe9;
+      --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+      --display: "Bricolage Grotesque", "IBM Plex Sans", -apple-system, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
-    .wrap { max-width: 1220px; margin: 0 auto; padding: 20px 20px 64px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none; color: inherit; }
-    .brand:hover h1 { color: #5eead4; }
-    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; position: sticky; top: 0; background: var(--bg); z-index: 20; padding-top: 8px; }
-    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0d9488, #0284c7); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; color: #fff; }
-    h1 { margin: 0; font-size: 1.32rem; color: #f8fafc; }
-    .sub { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
-    .pill { font-size: 0.75rem; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: #5eead4; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-    .pill-link { background: rgba(14,165,233,0.14); border-color: rgba(56,189,248,0.45); color: #7dd3fc; cursor: pointer; }
-    .pill-link:hover { background: rgba(14,165,233,0.25); color: #fff; }
-    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .chat-log { background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; max-height: 210px; overflow-y: auto; margin-bottom: 10px; font-size: 0.81rem; }
-    .chat-msg { margin-bottom: 8px; padding: 7px 10px; border-radius: 8px; }
-    .chat-msg.user { background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3); color: #e0f2fe; }
-    .chat-msg.ai { background: rgba(20,184,166,0.12); border: 1px solid rgba(20,184,166,0.3); color: #ccfbf1; }
-    .chip-btn { background: var(--card-2); border: 1px solid var(--border); color: #94a3b8; font-size: 0.73rem; padding: 4px 9px; border-radius: 999px; font-weight: 500; }
-    .chip-btn:hover { border-color: var(--accent); color: #fff; }
-    .draft-banner { background: rgba(245,158,11,0.13); border: 1px solid rgba(245,158,11,0.5); color: #fde68a; border-radius: 8px; padding: 8px 12px; font-size: 0.8rem; margin-bottom: 12px; }
-    .tab-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
-    .tab-btn.active { background: linear-gradient(135deg, rgba(13,148,136,0.28), rgba(2,132,199,0.28)); border-color: var(--accent); color: #fff; }
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
-    .grid-2 { display: grid; grid-template-columns: 1.22fr 0.78fr; gap: 16px; }
-    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 10px; font-size: 0.98rem; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+    button, input, select { font-family: inherit; }
+    code { font-family: var(--mono); font-size: 0.92em; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font: 600 1.06rem/1.3 var(--display); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 5px; font-weight: 500; }
     select, input[type="text"], input[type="file"], input[type="number"], input[type="password"] {
-      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--card-2); color: var(--text); font-size: 0.86rem;
+      width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid #c3cdc7; background: #fff; color: var(--text); font-size: 0.9rem;
     }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-    .col { flex: 1; min-width: 160px; }
-    button {
-      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 0.84rem;
-      background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; transition: opacity 0.15s;
-    }
-    button:hover { opacity: 0.92; }
+    button { cursor: pointer; border: 1px solid transparent; border-radius: 7px; padding: 10px 16px; font-weight: 600; font-size: 0.88rem; background: var(--accent); color: #fff; }
+    button:hover { background: #0c2bb5; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-ghost { background: transparent; border: 1px solid var(--border); color: #cbd5e1; }
-    .btn-ghost:hover { border-color: var(--accent); color: #fff; }
-    .btn-green { background: #16a34a; }
-    .btn-amber { background: #d97706; }
-    .btn-blue { background: #0284c7; }
-    .demo-btn {
-      width: 100%; text-align: left; background: var(--card-2); border: 1px solid var(--border);
-      padding: 10px 12px; border-radius: 9px; margin-bottom: 8px; color: var(--text);
+    .btn-ghost { background: #fff; border-color: #c3cdc7; color: var(--text); }
+    .btn-ghost:hover { background: var(--card-2); border-color: var(--ink); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 11px 10px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
+    tbody tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font: 600 0.76rem/1.6 var(--mono); white-space: nowrap; }
+    .badge.PASS, .badge.PREFERRED { background: var(--green-bg); color: var(--green); }
+    .badge.OOS, .badge.HIGH { background: var(--red); color: #fff; }
+    .badge.OOT, .badge.WATCHLIST { background: var(--amber-bg); color: var(--amber); }
+    .badge.MISSING, .badge.REVIEW { background: #e6ebe8; color: var(--text-2); }
+    .status-msg { font-size: 0.86rem; color: var(--accent); margin-top: 10px; min-height: 20px; }
+    .err { color: var(--red); }
+    @media (prefers-reduced-motion: no-preference) { button, .tab-btn, .demo-btn { transition: background 0.15s, border-color 0.15s; } }
+
+    .wrap { min-height: 100vh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+    .side { background: var(--ink); color: #dfe8e4; padding: 24px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+    .main { padding: 28px 34px 64px; max-width: 1480px; width: 100%; }
+    .brand { display: flex; align-items: center; gap: 11px; color: #fff; text-decoration: none; padding: 0 8px 24px; }
+    .logo { width: 34px; height: 34px; flex: none; }
+    .brand h1 { margin: 0; font: 700 1.2rem/1.1 var(--display); }
+    .sub { font-size: 0.78rem; color: #93a7a3; margin-top: 2px; }
+    .nav-tabs { display: flex; flex-direction: column; gap: 3px; }
+    .tab-btn { background: transparent; color: #b4c4c0; text-align: left; padding: 10px 12px; font-weight: 500; font-size: 0.92rem; }
+    .tab-btn:hover { background: #16292e; color: #fff; }
+    .tab-btn.active { background: #fff; color: var(--ink); font-weight: 600; }
+    .side-foot { margin-top: auto; padding: 0 8px; font-size: 0.8rem; color: #93a7a3; }
+    .pill-link { display: block; color: #fff; text-decoration: none; border: 1px solid #35494e; border-radius: 7px; padding: 10px 12px; margin-bottom: 12px; font-weight: 500; font-size: 0.86rem; }
+    .pill-link:hover { border-color: #fff; }
+    .tab-pane { display: none; } .tab-pane.active { display: block; }
+    .page-title { margin: 0 0 18px; font: 700 1.7rem/1.15 var(--display); letter-spacing: -0.01em; }
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: start; }
+    @media (max-width: 1000px) {
+      .wrap { grid-template-columns: minmax(0, 1fr); align-content: start; } .grid-2 { grid-template-columns: minmax(0, 1fr); }
+      .side { position: static; height: auto; padding: 14px; } .brand { padding-bottom: 12px; } .main { padding: 20px 16px 48px; }
+      .nav-tabs { flex-direction: row; overflow-x: auto; } .tab-btn { white-space: nowrap; } .side-foot { margin-top: 12px; padding: 0; }
     }
-    .demo-btn:hover { border-color: var(--accent); background: rgba(20, 184, 166, 0.08); }
-    .demo-title { font-weight: 700; font-size: 0.85rem; color: #f8fafc; }
-    .demo-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; font-weight: 400; }
-    .verdict { border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; border: 1.5px solid; }
-    .verdict.RED { background: rgba(239,68,68,0.12); border-color: var(--red); }
-    .verdict.AMBER { background: rgba(245,158,11,0.12); border-color: var(--amber); }
-    .verdict.GREEN { background: rgba(34,197,94,0.12); border-color: var(--green); }
-    .verdict-title { font-size: 1.06rem; font-weight: 800; }
-    .verdict.RED .verdict-title { color: #fca5a5; }
-    .verdict.AMBER .verdict-title { color: #fcd34d; }
-    .verdict.GREEN .verdict-title { color: #86efac; }
-    .esig-banner { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); font-size: 0.8rem; color: #bbf7d0; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .kpi { background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
-    .kpi .k-lbl { font-size: 0.72rem; color: var(--muted); }
-    .kpi .k-val { font-size: 1.22rem; font-weight: 800; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.4px; background: var(--card-2); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
-    .badge.PASS, .badge.PREFERRED { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
-    .badge.OOS, .badge.HIGH { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
-    .badge.OOT, .badge.WATCHLIST { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
-    .badge.MISSING, .badge.REVIEW { background: rgba(148,163,184,0.16); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.4); }
-    .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.81rem; }
-    .meta-bar strong { color: var(--muted); display: block; font-size: 0.71rem; }
-    pre.code-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; font-size: 0.8rem; color: #e2e8f0; margin: 8px 0 0; max-height: 360px; overflow: auto; }
-    .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-top: 10px; }
-    .trend-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .status-msg { font-size: 0.83rem; color: var(--blue); margin-top: 8px; min-height: 20px; }
-    .err { color: #fca5a5; }
-    .drawer { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; } .col { flex: 1; min-width: 160px; }
+    .chat-log { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; max-height: 210px; overflow-y: auto; margin-bottom: 10px; font-size: 0.86rem; }
+    .chat-msg { margin-bottom: 8px; padding: 8px 11px; border-radius: 7px; }
+    .chat-msg.user { background: var(--accent-bg); } .chat-msg.ai { background: #fff; border: 1px solid var(--border); }
+    .chip-btn { background: #fff; border-color: var(--border); color: var(--text-2); font-size: 0.8rem; padding: 5px 11px; font-weight: 500; }
+    .chip-btn:hover { background: var(--accent-bg); color: var(--accent); }
+    .draft-banner { background: var(--amber-bg); color: var(--amber); border-radius: 7px; padding: 9px 13px; font-size: 0.86rem; margin-bottom: 12px; }
+    .demo-btn { width: 100%; text-align: left; background: #fff; border-color: var(--border); color: var(--text); padding: 12px 14px; margin-bottom: 8px; }
+    .demo-btn:hover { background: var(--accent-bg); border-color: var(--accent); }
+    .demo-title { font-weight: 600; font-size: 0.92rem; } .demo-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; font-weight: 400; }
+    .verdict { border-radius: 10px; padding: 22px 24px; margin-bottom: 16px; color: #fff; }
+    .verdict.RED { background: var(--red); } .verdict.AMBER { background: var(--amber); } .verdict.GREEN { background: var(--green); }
+    .verdict-title { font: 700 1.75rem/1.15 var(--display); letter-spacing: -0.01em; }
+    #verdictSummary { font-size: 0.95rem; margin-top: 5px; }
+    .verdict button { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.5); color: #fff; }
+    .verdict button:hover, .verdict .btn-solid { background: #fff; color: var(--ink); }
+    .esig-banner { margin-top: 14px; padding: 10px 13px; border-radius: 7px; background: #fff; color: var(--ink); font-size: 0.86rem; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+    .kpi { padding: 14px 18px; border-right: 1px solid var(--border); } .kpi:last-child { border-right: none; }
+    .kpi .k-lbl { font-size: 0.8rem; color: var(--muted); } .kpi .k-val { font: 700 1.7rem/1.2 var(--display); }
+    .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; padding: 2px 2px 16px; font-size: 0.9rem; }
+    .meta-bar strong { color: var(--muted); display: block; font-size: 0.78rem; font-weight: 500; }
+    pre.code-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; white-space: pre-wrap; font: 0.82rem/1.55 var(--mono); margin: 8px 0 0; max-height: 360px; overflow: auto; }
+    .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-top: 10px; }
+    .drawer { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
     .decl-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-    .decl-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--card-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 0.78rem; color: #cbd5e1; cursor: pointer; }
-    .score-bar-bg { width: 92px; height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .score-bar-fill { height: 100%; border-radius: 999px; }
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.78); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
-    .modal-bg.open { display: flex; }
-    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; }
-    .modal-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: #f8fafc; }
+    .decl-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; margin: 0; cursor: pointer; }
+    .score-bar-bg { width: 92px; height: 8px; background: #e6ebe8; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; } .score-bar-fill { height: 100%; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(12,26,30,0.55); z-index: 100; align-items: center; justify-content: center; padding: 16px; } .modal-bg.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 24px 26px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+    .modal-box h3 { margin: 0 0 8px; font: 700 1.25rem/1.2 var(--display); }
+    /* Result gauge: green = your limit, hatched = allowed by the vendor but not by you */
+    .gauge { position: relative; width: 170px; height: 12px; margin: 5px 0 3px; background: #e6ebe8; border-radius: 3px; }
+    .gauge i { position: absolute; top: 0; bottom: 0; }
+    .gauge .ok { background: #a9dcc2; } .gauge .gap { background: repeating-linear-gradient(135deg, #f0a19d 0 4px, #fbdcda 4px 8px); }
+    .gauge .dot { width: 4px; top: -5px; bottom: -5px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+    .gauge.OOS .dot { background: var(--red); } .gauge.OOT .dot { background: #d97b00; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
-      <a href="#workbench" class="brand" onclick="switchTab('workbench'); return false;" title="Return to Incoming IQC Workbench (Home)">
-        <div class="logo">SG</div>
-        <div>
-          <h1>SpecGuard AI — Pharma &amp; Chemical IQC Platform</h1>
-          <div class="sub">Smart Unit/Pharmacopeia Normalization &middot; Multi-Doc IQC Bundle &middot; Predictive Supplier Scorecards &middot; 21 CFR Part 11 &amp; SAP QM</div>
-        </div>
+    <aside class="side">
+      <a href="#workbench" class="brand" onclick="switchTab('workbench'); return false;" title="Return to the workbench">
+        <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><h1>SpecGuard AI</h1><div class="sub">Incoming quality control</div></div>
       </a>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <span class="pill">21 CFR Part 11 / ALCOA+ Ready</span>
-        <a href="/supplier" target="_blank" class="pill pill-link">🚚 Supplier Pre-Shipment Portal &rarr;</a>
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="workbench" onclick="switchTab('workbench')">Workbench</button>
+        <button class="tab-btn" data-tab="specs" onclick="switchTab('specs')">Master Spec Studio</button>
+        <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">Supplier scorecards</button>
+        <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">Audit trail</button>
+      </nav>
+      <div class="side-foot">
+        <a href="/supplier" target="_blank" class="pill-link">Open the supplier portal</a>
+        Designed around 21 CFR Part 11 and ALCOA+
       </div>
-    </div>
-
-    <div class="nav-tabs">
-      <button class="tab-btn active" data-tab="workbench" onclick="switchTab('workbench')">🏠 Incoming IQC Workbench</button>
-      <button class="tab-btn" data-tab="specs" onclick="switchTab('specs')">📋 Master Spec Studio (RMS Upload &amp; AI Chat)</button>
-      <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">📊 Supplier Scorecards (Predictive QA)</button>
-      <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">🔒 ALCOA+ / 21 CFR Part 11 Audit Trail</button>
-    </div>
+    </aside>
+    <main class="main">
 
     <!-- TAB 1: INCOMING IQC WORKBENCH -->
     <div id="tab-workbench" class="tab-pane active">
+      <h2 class="page-title">Check an incoming lot</h2>
       <div class="grid-2">
         <div class="card">
           <h2>
-            <span>1. Incoming CoA &amp; Multi-Doc IQC Verification</span>
+            <span>Supplier certificate</span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn-ghost" onclick="toggleDrawer('iqcDrawer')" style="padding:4px 10px; font-size:0.75rem;">📦 PO / SDS / Declarations</button>
-              <button class="btn-ghost" onclick="toggleDrawer('specDrawer')" style="padding:4px 10px; font-size:0.75rem;">⚙️ Edit Master Spec</button>
+              <button class="btn-ghost" onclick="toggleDrawer('iqcDrawer')" style="padding:4px 10px; font-size:0.75rem;">PO, SDS and declarations</button>
+              <button class="btn-ghost" onclick="toggleDrawer('specDrawer')" style="padding:4px 10px; font-size:0.75rem;">Edit master spec</button>
             </div>
           </h2>
           <div class="row">
             <div class="col">
-              <label for="specSelect">Internal Master Specification (Plant Spec)</label>
+              <label for="specSelect">Your master specification</label>
               <select id="specSelect" onchange="renderSpecEditor()"></select>
             </div>
             <div class="col" style="max-width:190px;">
-              <label for="reviewerInput">QA Reviewer Name</label>
+              <label for="reviewerInput">QA reviewer</label>
               <input id="reviewerInput" type="text" value="Sumit Saxena (QA)" />
             </div>
           </div>
           <div class="row" style="margin-top:10px;">
             <div class="col">
-              <label for="coaFile">Supplier CoA File (PDF, PNG, JPG — Any Vendor Format)</label>
+              <label for="coaFile">Supplier CoA (PDF or scan, any format)</label>
               <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
             </div>
             <div>
-              <button id="verifyBtn" onclick="verifyUploadedCoA()">🔍 Extract &amp; Verify IQC</button>
+              <button id="verifyBtn" onclick="verifyUploadedCoA()">Check this certificate</button>
             </div>
           </div>
           <div id="statusMsg" class="status-msg"></div>
 
           <!-- MULTI-DOC IQC BUNDLE DRAWER -->
           <div id="iqcDrawer" class="drawer">
-            <div style="font-size:0.82rem; font-weight:700; color:#7dd3fc; margin-bottom:8px;">Optional Multi-Document IQC Bundle (PO, Packing List, SDS &amp; Regulatory Declarations)</div>
+            <div style="font-size:0.82rem; font-weight:700; color:#1238e0; margin-bottom:8px;">Optional Multi-Document IQC Bundle (PO, Packing List, SDS &amp; Regulatory Declarations)</div>
             <div class="row">
               <div class="col"><label>PO Number</label><input id="iqcPoNo" type="text" placeholder="e.g. PO-2026-4418" /></div>
               <div class="col"><label>Packing List Batch No.</label><input id="iqcBatch" type="text" placeholder="Matches CoA batch" /></div>
@@ -196,8 +189,8 @@
           <!-- LIVE EDITABLE MASTER SPEC DRAWER -->
           <div id="specDrawer" class="drawer">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="font-size:0.83rem; color:#5eead4;">Internal Master Spec Thresholds (Live Editable)</strong>
-              <button class="btn-green" onclick="saveCurrentSpec()" style="padding:5px 12px; font-size:0.77rem;">💾 Save Spec Thresholds</button>
+              <strong style="font-size:0.83rem; color:#0f1d20;">Internal Master Spec Thresholds (Live Editable)</strong>
+              <button class="btn-solid" onclick="saveCurrentSpec()" style="padding:5px 12px; font-size:0.77rem;">Save limits</button>
             </div>
             <div style="overflow-x:auto;">
               <table>
@@ -209,9 +202,9 @@
         </div>
 
         <div class="card">
-          <h2>2. Instant Live Pharma / Chemical Demo Cases</h2>
+          <h2>Or try a sample lot</h2>
           <div style="font-size:0.77rem; color:var(--muted); margin-bottom:10px;">
-            Test all 5 enterprise capabilities in 1 click — Vendor Spec Traps, %&harr;ppm Unit Conversion, Shelf-Life Gate, Missing Declarations, and OOT Drift:
+            Three sample cases. One click each, no upload needed.
           </div>
           <div id="demoButtonsWrap">Loading demos...</div>
         </div>
@@ -223,13 +216,13 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div>
               <div id="verdictTitle" class="verdict-title"></div>
-              <div id="verdictSummary" style="font-size:0.86rem; margin-top:4px; color:#e2e8f0;"></div>
+              <div id="verdictSummary" style="font-size:0.86rem; "></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn-amber" onclick="openESignModal()">✍️ 21 CFR Part 11 E-Sign</button>
-              <button class="btn-blue" onclick="openErpModal()">🔌 SAP QM / LIMS JSON</button>
-              <button class="btn-green" onclick="printQaSheet()">🖨️ Print QA Sheet (PDF)</button>
-              <button class="btn-ghost" onclick="exportCsv()">⬇️ CSV</button>
+              <button class="btn-solid" onclick="openESignModal()">Sign electronically</button>
+              <button class="btn-solid" onclick="openErpModal()">Export for SAP QM</button>
+              <button class="btn-solid" onclick="printQaSheet()">Print QA report</button>
+              <button class="btn-ghost" onclick="exportCsv()">CSV</button>
             </div>
           </div>
           <div id="esigReceiptBanner" class="esig-banner" style="display:none;"></div>
@@ -238,10 +231,35 @@
         <div id="coaMetaBar" class="meta-bar"></div>
         <div class="kpis" id="kpiWrap"></div>
 
+        <!-- PARAMETER VERIFICATION TABLE -->
+        <div class="card">
+          <h2>
+            <span>Certificate results against your specification</span>
+            <span id="auditBadge" style="font-size:0.75rem; color:var(--muted); font-weight:500;"></span>
+          </h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Your limit</th>
+                  <th>Vendor limit</th>
+                  <th>Result</th>
+                  <th>Where it lands</th>
+                  <th>Vendor says</th>
+                  <th>Verdict</th>
+                  <th>Why</th>
+                </tr>
+              </thead>
+              <tbody id="findingsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- MULTI-DOC IQC BUNDLE TABLE -->
         <div id="iqcBundleCard" class="card" style="display:none;">
           <h2>
-            <span>Multi-Document IQC Bundle Verification (Pharmacopeia &middot; Shelf-Life &middot; PO &middot; SDS &middot; Declarations)</span>
+            <span>Shipment documents</span>
           </h2>
           <div style="overflow-x:auto;">
             <table>
@@ -253,39 +271,15 @@
           </div>
         </div>
 
-        <!-- PARAMETER VERIFICATION TABLE -->
-        <div class="card">
-          <h2>
-            <span>CoA Parameter Verification (Smart Unit Conversion &amp; Internal Spec)</span>
-            <span id="auditBadge" style="font-size:0.75rem; color:var(--muted); font-weight:500;"></span>
-          </h2>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Parameter</th>
-                  <th>Internal Master Spec</th>
-                  <th>Vendor Spec</th>
-                  <th>CoA Result</th>
-                  <th>Vendor Claim</th>
-                  <th>Verdict</th>
-                  <th>Diagnostic / Audit Note</th>
-                </tr>
-              </thead>
-              <tbody id="findingsBody"></tbody>
-            </table>
-          </div>
-        </div>
-
         <div id="trendSection" class="card" style="display:none;">
-          <h2>Historical Supplier Batch Trend (Predictive Out-of-Trend Early Warning)</h2>
+          <h2>Trend across recent batches</h2>
           <div id="trendGrid" class="trend-grid"></div>
         </div>
 
         <div id="rejectionCard" class="card" style="display:none; border-color:var(--red);">
           <h2>
-            <span style="color:#fca5a5;">Auto-Drafted Supplier Quarantine / Non-Conformance Notice</span>
-            <button class="btn-ghost" onclick="copyRejectionEmail()" style="padding:5px 12px; font-size:0.77rem;">📋 Copy Notice</button>
+            <span style="color:#c8201e;">Draft notice to the supplier</span>
+            <button class="btn-ghost" onclick="copyRejectionEmail()" style="padding:5px 12px; font-size:0.77rem;">Copy notice</button>
           </h2>
           <pre id="rejectionEmailPre" class="code-box"></pre>
         </div>
@@ -294,13 +288,10 @@
 
     <!-- TAB 1B: MASTER SPEC STUDIO (RMS UPLOAD & AI CHAT) -->
     <div id="tab-specs" class="tab-pane">
-      <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:5px 12px; font-size:0.78rem;">&larr; Back to Incoming IQC Workbench (Home)</button>
-        <span style="font-size:0.78rem; color:var(--muted);">Master Spec Studio &middot; Draft &rarr; QA Approve</span>
-      </div>
+      <h2 class="page-title">Master Spec Studio</h2>
       <div class="grid-2">
         <div class="card">
-          <h2>1. Ingest Buyer Raw Material Spec (PDF, Word, Excel, CSV, Image)</h2>
+          <h2>Upload a specification you already have</h2>
           <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
             Upload any existing plant RMS document (<code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, <code>.csv</code>, or scan). SpecGuard converts it into structured pass/fail rules for QA approval.
           </div>
@@ -310,7 +301,7 @@
               <input id="rmsFile" type="file" accept=".pdf,.docx,.xlsx,.csv,.txt,application/pdf,image/*" />
             </div>
             <div>
-              <button id="ingestRmsBtn" onclick="ingestRmsFile()">📥 Convert RMS to Rules</button>
+              <button id="ingestRmsBtn" onclick="ingestRmsFile()">Draft rules</button>
             </div>
           </div>
           <div class="row" style="padding-top:10px; border-top:1px solid var(--border);">
@@ -319,18 +310,18 @@
               <select id="studioSpecSelect" onchange="loadSpecIntoStudio(this.value)"></select>
             </div>
             <div>
-              <button class="btn-ghost" onclick="createBlankSpecDraft()">➕ Blank New RMS</button>
+              <button class="btn-ghost" onclick="createBlankSpecDraft()">Start blank</button>
             </div>
           </div>
           <div id="studioStatusMsg" class="status-msg"></div>
         </div>
 
         <div class="card">
-          <h2>2. AI Spec Assistant (Create or Edit RMS via Chat)</h2>
+          <h2>Or describe the change</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-            <button class="chip-btn" onclick="useSpecPrompt('Create a new Ibuprofen API USP/EP spec (CAS 15687-27-1) with Assay 98.5-101.0%, LOD NMT 0.5%, Heavy Metals NMT 10 ppm, and Nitrosamine declaration')">✨ New Ibuprofen USP RMS</button>
-            <button class="chip-btn" onclick="useSpecPrompt('Tighten Loss on Drying max to 0.40% and require 80% remaining shelf life')">✨ Tighten LOD &rarr; 0.40%</button>
-            <button class="chip-btn" onclick="useSpecPrompt('Add Residual Solvents (Methanol) NMT 3000 ppm and pH 5.5 - 7.0')">✨ Add Residual Solvents</button>
+            <button class="chip-btn" onclick="useSpecPrompt('Create a new Ibuprofen API USP/EP spec (CAS 15687-27-1) with Assay 98.5-101.0%, LOD NMT 0.5%, Heavy Metals NMT 10 ppm, and Nitrosamine declaration')">New Ibuprofen USP RMS</button>
+            <button class="chip-btn" onclick="useSpecPrompt('Tighten Loss on Drying max to 0.40% and require 80% remaining shelf life')">Tighten LOD &rarr; 0.40%</button>
+            <button class="chip-btn" onclick="useSpecPrompt('Add Residual Solvents (Methanol) NMT 3000 ppm and pH 5.5 - 7.0')">Add Residual Solvents</button>
           </div>
           <div id="specChatLog" class="chat-log">
             <div class="chat-msg ai"><strong>Spec Assistant:</strong> Ask me to create a new Raw Material Specification from scratch or modify the active draft below. Every change stays in Draft until you click <em>Approve &amp; Save</em>.</div>
@@ -340,7 +331,7 @@
               <input id="specChatInput" type="text" placeholder="e.g. Create Metformin HCl USP RMS or tighten Heavy Metals to 5 ppm..." onkeydown="if(event.key==='Enter') sendSpecChat();" />
             </div>
             <div>
-              <button id="specChatBtn" onclick="sendSpecChat()">✨ Draft via AI</button>
+              <button id="specChatBtn" onclick="sendSpecChat()">Draft</button>
             </div>
           </div>
         </div>
@@ -349,14 +340,14 @@
       <!-- DRAFT MASTER SPEC REVIEW & APPROVAL -->
       <div class="card">
         <h2>
-          <span>3. Draft Master Specification Review (Structured Pass/Fail Rules)</span>
+          <span>Review the rules</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="addStudioParamRow()" style="padding:5px 11px; font-size:0.77rem;">+ Add Parameter Row</button>
-            <button class="btn-green" onclick="approveStudioSpec()" style="padding:6px 14px; font-size:0.8rem;">✅ Approve &amp; Save Master Spec (QMS)</button>
+            <button class="btn-ghost" onclick="addStudioParamRow()" style="padding:5px 11px; font-size:0.77rem;">Add parameter</button>
+            <button class="btn-solid" onclick="approveStudioSpec()" style="padding:6px 14px; font-size:0.8rem;">Approve and save</button>
           </div>
         </h2>
         <div id="studioDraftBanner" class="draft-banner" style="display:none;">
-          ⚠️ <strong>GMP Draft Preview:</strong> Review the AI-extracted or chat-edited rules below. Nothing is live until QA clicks <strong>Approve &amp; Save Master Spec</strong>.
+          <strong>Draft.</strong> Review the AI-extracted or chat-edited rules below. Nothing is live until QA clicks <strong>Approve &amp; Save Master Spec</strong>.
         </div>
         <div class="row" style="margin-bottom:10px;">
           <div class="col"><label>Material Name</label><input id="stMatName" type="text" /></div>
@@ -390,12 +381,12 @@
 
     <!-- TAB 2: SUPPLIER SCORECARDS -->
     <div id="tab-scorecards" class="tab-pane">
+      <h2 class="page-title">Supplier scorecards</h2>
       <div class="card">
         <h2>
-          <span>Quarterly Supplier Quality Scorecards &amp; Risk Ranking (Predictive QA)</span>
+          <span>Quality ranking</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:4px 10px; font-size:0.76rem;">&larr; Back to Home</button>
-            <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh Scorecards</button>
+            <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">Refresh Scorecards</button>
           </div>
         </h2>
         <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
@@ -424,12 +415,12 @@
 
     <!-- TAB 3: ALCOA+ AUDIT TRAIL -->
     <div id="tab-audit" class="tab-pane">
+      <h2 class="page-title">Audit trail</h2>
       <div class="card">
         <h2>
-          <span>ALCOA+ Immutable Audit Trail &amp; 21 CFR Part 11 Electronic Signatures</span>
+          <span>Verifications and electronic signatures</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="switchTab('workbench')" style="padding:4px 10px; font-size:0.76rem;">&larr; Back to Home</button>
-            <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh</button>
+            <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">Refresh</button>
           </div>
         </h2>
         <div style="overflow-x:auto;">
@@ -450,14 +441,15 @@
         </div>
       </div>
     </div>
+    </main>
   </div>
 
   <!-- 21 CFR PART 11 E-SIGN MODAL -->
   <div id="esignModal" class="modal-bg">
     <div class="modal-box">
-      <h3>✍️ 21 CFR Part 11 Electronic Signature Attestation</h3>
+      <h3>Sign this record</h3>
       <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
-        Applies an immutable SHA-256 electronic signature to Audit Record <code id="esignAuditIdDisplay">—</code> in the append-only ALCOA+ audit trail.
+        Adds a SHA-256 electronic signature to audit record <code id="esignAuditIdDisplay">—</code> in the audit trail.
       </div>
       <div class="row" style="margin-bottom:10px;">
         <div class="col"><label>Authorized Signer Name</label><input id="esignName" type="text" value="Sumit Saxena" /></div>
@@ -485,7 +477,7 @@
       <div id="esignErr" class="status-msg err"></div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button class="btn-ghost" onclick="closeModal('esignModal')">Cancel</button>
-        <button class="btn-green" onclick="submitESign()">🔒 Sign &amp; Lock Record</button>
+        <button class="btn-solid" onclick="submitESign()">Sign record</button>
       </div>
     </div>
   </div>
@@ -493,15 +485,15 @@
   <!-- SAP QM / LIMS EXPORT MODAL -->
   <div id="erpModal" class="modal-bg">
     <div class="modal-box" style="max-width:660px;">
-      <h3>🔌 SAP QM (QA11 / QAVE) &amp; LIMS Release Payload</h3>
+      <h3>SAP QM and LIMS export</h3>
       <div style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
         Integration-ready JSON payload for SAP QM Usage Decision, Oracle Fusion, Veeva Vault, or LabWare LIMS webhook ingestion.
       </div>
       <pre id="erpJsonPre" class="code-box"></pre>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button class="btn-ghost" onclick="closeModal('erpModal')">Close</button>
-        <button class="btn-ghost" onclick="copyErpJson()">📋 Copy JSON</button>
-        <button class="btn-blue" onclick="downloadErpJson()">⬇️ Download .json</button>
+        <button class="btn-ghost" onclick="copyErpJson()">Copy JSON</button>
+        <button class="btn-solid" onclick="downloadErpJson()">Download .json</button>
       </div>
     </div>
   </div>
@@ -614,7 +606,7 @@
           <td><input type="number" step="any" class="st-max" value="${p.max_val ?? ""}" placeholder="—" /></td>
           <td><input type="text" class="st-unit" value="${esc(p.unit || "")}" /></td>
           <td><input type="text" class="st-txt" value="${esc(p.expected_text || "")}" placeholder="e.g. white powder" /></td>
-          <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#fca5a5;">✕</button></td>
+          <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#c8201e;">✕</button></td>
         </tr>
       `).join("");
     }
@@ -628,7 +620,7 @@
         <td><input type="number" step="any" class="st-max" placeholder="10" /></td>
         <td><input type="text" class="st-unit" placeholder="ppm" /></td>
         <td><input type="text" class="st-txt" placeholder="Optional text rule" /></td>
-        <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#fca5a5;">✕</button></td>
+        <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#c8201e;">✕</button></td>
       `;
       tbody.appendChild(tr);
       document.getElementById("studioDraftBanner").style.display = "block";
@@ -692,7 +684,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "RMS ingestion failed");
         renderStudioDraft(data.draft_spec, true);
-        st.innerHTML = `<span style='color:#86efac;'>✅ Converted <strong>${esc(fi.files[0].name)}</strong> into ${data.draft_spec.params.length} structured rules! Review below and click <strong>Approve &amp; Save</strong>.</span>`;
+        st.innerHTML = `<span style='color:#0b7a4b;'>Converted <strong>${esc(fi.files[0].name)}</strong> into ${data.draft_spec.params.length} structured rules! Review below and click <strong>Approve &amp; Save</strong>.</span>`;
       } catch (e) {
         st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
       } finally {
@@ -729,7 +721,7 @@
         log.innerHTML += `<div class="chat-msg ai"><strong>Spec Assistant:</strong> ${esc(data.reply)}${bullets ? `<ul style="margin:4px 0 0; padding-left:16px;">${bullets}</ul>` : ""}</div>`;
         log.scrollTop = log.scrollHeight;
       } catch (e) {
-        log.innerHTML += `<div class="chat-msg" style="color:#fca5a5;">Error: ${esc(e.message)}</div>`;
+        log.innerHTML += `<div class="chat-msg" style="color:#c8201e;">Error: ${esc(e.message)}</div>`;
       } finally {
         btn.disabled = false;
       }
@@ -751,7 +743,7 @@
         document.getElementById("studioSpecSelect").value = data.spec.spec_id;
         renderStudioDraft(data.spec, false);
         loadAuditLog();
-        st.innerHTML = `<span style='color:#86efac;'>✅ Master Spec <strong>${esc(data.spec.material_name)}</strong> (${esc(data.spec.spec_code)}) approved, saved, and logged in ALCOA+ Audit Trail!</span>`;
+        st.innerHTML = `<span style='color:#0b7a4b;'>Master Spec <strong>${esc(data.spec.material_name)}</strong> (${esc(data.spec.spec_code)}) approved, saved, and logged in ALCOA+ Audit Trail!</span>`;
       } else {
         st.innerHTML = `<span class="err">${esc(data.detail || "Save failed")}</span>`;
       }
@@ -791,7 +783,7 @@
       });
       if (res.ok) {
         await loadSpecs();
-        document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>✅ Internal Master Spec thresholds updated! Re-run verification to see live impact.</span>";
+        document.getElementById("statusMsg").innerHTML = "<span style='color:#0b7a4b;'>Internal Master Spec thresholds updated! Re-run verification to see live impact.</span>";
       }
     }
 
@@ -800,7 +792,7 @@
       const wrap = document.getElementById("demoButtonsWrap");
       wrap.innerHTML = (data.demos || []).map(d => `
         <button class="demo-btn" onclick="runDemo('${esc(d.demo_id)}', '${esc(d.spec_id)}')">
-          <div class="demo-title">⚡ ${esc(d.title)}</div>
+          <div class="demo-title">${esc(d.title)}</div>
           <div class="demo-sub">${esc(d.subtitle)}</div>
         </button>
       `).join("");
@@ -878,8 +870,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
         st.innerHTML = data.cached
-          ? "<span style='color:#86efac;'>⚡ Instant cache hit — verified against current Master Spec &amp; IQC rules.</span>"
-          : "<span style='color:#86efac;'>✅ Supplier CoA extracted &amp; verified against internal Master Spec.</span>";
+          ? "<span style='color:#0b7a4b;'>Instant cache hit — verified against current Master Spec &amp; IQC rules.</span>"
+          : "<span style='color:#0b7a4b;'>Supplier CoA extracted &amp; verified against internal Master Spec.</span>";
         renderResults(data);
         loadAuditLog();
         loadScorecards();
@@ -907,7 +899,7 @@
       if (aud.e_signature && aud.e_signature.signature_hash) {
         const es = aud.e_signature;
         esigEl.style.display = "block";
-        esigEl.innerHTML = `🔒 <strong>21 CFR Part 11 Electronically Signed</strong> by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>`;
+        esigEl.innerHTML = `<strong>21 CFR Part 11 Electronically Signed</strong> by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>`;
       } else {
         esigEl.style.display = "none";
       }
@@ -924,11 +916,11 @@
       const c = rep.counts || {};
       document.getElementById("kpiWrap").innerHTML = `
         <div class="kpi"><div class="k-lbl">CoA Parameters</div><div class="k-val">${c.total || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Passed</div><div class="k-val" style="color:#86efac;">${c.pass || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Total OOS Failures</div><div class="k-val" style="color:${c.oos ? "#fca5a5" : "#86efac"};">${c.oos || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Vendor Spec Traps</div><div class="k-val" style="color:${c.vendor_traps ? "#fca5a5" : "#94a3b8"};">${c.vendor_traps || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">OOT / IQC Alerts</div><div class="k-val" style="color:${c.oot ? "#fcd34d" : "#94a3b8"};">${c.oot || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">IQC Bundle Checks</div><div class="k-val" style="color:#7dd3fc;">${c.iqc_checks || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">Passed</div><div class="k-val" style="color:#0b7a4b;">${c.pass || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">Total OOS Failures</div><div class="k-val" style="color:${c.oos ? "#c8201e" : "#0b7a4b"};">${c.oos || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">Vendor Spec Traps</div><div class="k-val" style="color:${c.vendor_traps ? "#c8201e" : "#64757a"};">${c.vendor_traps || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">OOT / IQC Alerts</div><div class="k-val" style="color:${c.oot ? "#9a5400" : "#64757a"};">${c.oot || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">IQC Bundle Checks</div><div class="k-val" style="color:#1238e0;">${c.iqc_checks || 0}</div></div>
       `;
 
       const iqcCard = document.getElementById("iqcBundleCard");
@@ -941,8 +933,8 @@
             <td>${esc(ck.check)}</td>
             <td style="color:var(--muted);">${esc(ck.expected)}</td>
             <td><strong>${esc(ck.observed)}</strong></td>
-            <td><span class="badge ${esc(ck.status)}">${esc(ck.status)}</span></td>
-            <td style="font-size:0.79rem; color:${ck.status === "OOS" ? "#fca5a5" : (ck.status === "OOT" ? "#fcd34d" : "#cbd5e1")};">${esc(ck.note)}</td>
+            <td><span class="badge ${esc(ck.status)}">${ck.status === "OOT" ? "REVIEW" : esc(ck.status)}</span></td>
+            <td style="font-size:0.79rem; color:${ck.status === "OOS" ? "#c8201e" : (ck.status === "OOT" ? "#9a5400" : "#3c4b4e")};">${esc(ck.note)}</td>
           </tr>
         `).join("");
       } else {
@@ -956,9 +948,10 @@
           <td>${esc(f.internal_spec)}</td>
           <td style="color:var(--muted);">${esc(f.vendor_spec)}</td>
           <td><strong>${esc(f.coa_result)}</strong></td>
+          <td>${renderGauge(f, spec)}</td>
           <td>${esc(f.vendor_claim)}</td>
           <td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td>
-          <td style="font-size:0.79rem; color:${f.status === "OOS" ? "#fca5a5" : (f.status === "OOT" ? "#fcd34d" : "#cbd5e1")};">${esc(f.reason)}</td>
+          <td style="font-size:0.79rem; color:${f.status === "OOS" ? "#c8201e" : (f.status === "OOT" ? "#9a5400" : "#3c4b4e")};">${esc(f.reason)}</td>
         </tr>
       `).join("");
 
@@ -980,6 +973,33 @@
       }
     }
 
+    // Limits printed by the vendor, in the finding's unit: "NMT 1.0%" -> [null, 1]
+    function parseVendorLimits(f) {
+      const text = String(f.vendor_spec || "");
+      const k = f.unit === "ppm" && text.includes("%") ? 10000 : 1;
+      const n = (text.match(/\d+(\.\d+)?/g) || []).map(x => Number(x) * k);
+      if (!n.length) return [null, null];
+      if (n.length > 1) return [n[0], n[1]];
+      return /NLT|≥|>=|min/i.test(text) ? [n[0], null] : [null, n[0]];
+    }
+
+    function renderGauge(f, spec) {
+      const p = (spec.params || []).find(x => x.key === f.key) || {};
+      const v = f.normalized_value;
+      if (v == null || (p.min_val == null && p.max_val == null)) return "—";
+      const [vLo, vHi] = parseVendorLimits(f);
+      const nums = [p.min_val, p.max_val, vLo, vHi, v].filter(x => x != null);
+      const hiRaw = Math.max(...nums), loRaw = p.min_val == null ? 0 : Math.min(...nums);
+      const pad = (hiRaw - loRaw) * 0.12 || 1;
+      const lo = p.min_val == null ? 0 : loRaw - pad, hi = hiRaw + pad;
+      const pct = x => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
+      const okL = pct(p.min_val ?? lo), okR = pct(p.max_val ?? hi);
+      const bar = (cls, a, b) => b > a ? `<i class="${cls}" style="left:${a}%;width:${b - a}%"></i>` : "";
+      return `<div class="gauge ${esc(f.status)}" role="img" aria-label="Result ${v} ${esc(f.unit)}, your limit ${esc(f.internal_spec)}, vendor limit ${esc(f.vendor_spec)}">
+        ${bar("ok", okL, okR)}${vHi != null ? bar("gap", okR, pct(vHi)) : ""}${vLo != null ? bar("gap", pct(vLo), okL) : ""}
+        <i class="dot" style="left:${pct(v)}%"></i></div>`;
+    }
+
     function renderSvgTrendCard(finding, spec) {
       const pts = finding.trend_points || [];
       const sp = (spec.params || []).find(p => p.key === finding.key) || {};
@@ -993,16 +1013,16 @@
 
       const poly = pts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p.value).toFixed(1)}`).join(" ");
       const limitLine = maxLim != null
-        ? `<line x1="${padL}" y1="${yPos(maxLim).toFixed(1)}" x2="${W - padR}" y2="${yPos(maxLim).toFixed(1)}" stroke="#ef4444" stroke-dasharray="4,3" stroke-width="1.3" />
-           <text x="${W - padR}" y="${(yPos(maxLim) - 4).toFixed(1)}" text-anchor="end" fill="#fca5a5" font-size="9">Max Spec: ${maxLim}${esc(finding.unit)}</text>`
+        ? `<line x1="${padL}" y1="${yPos(maxLim).toFixed(1)}" x2="${W - padR}" y2="${yPos(maxLim).toFixed(1)}" stroke="#c8201e" stroke-dasharray="4,3" stroke-width="1.3" />
+           <text x="${padL}" y="${(yPos(maxLim) - 4).toFixed(1)}" text-anchor="start" fill="#c8201e" font-size="9">Your limit ${maxLim} ${esc(finding.unit)}</text>`
         : "";
       const dots = pts.map((p, i) => {
         const cx = xPos(i).toFixed(1), cy = yPos(p.value).toFixed(1);
-        const col = p.current ? (finding.status === "OOS" ? "#ef4444" : (finding.status === "OOT" ? "#f59e0b" : "#22c55e")) : "#38bdf8";
+        const col = p.current ? (finding.status === "OOS" ? "#c8201e" : (finding.status === "OOT" ? "#d97b00" : "#0b7a4b")) : "#1238e0";
         return `
           <circle cx="${cx}" cy="${cy}" r="${p.current ? 4.5 : 3.2}" fill="${col}" />
-          <text x="${cx}" y="${(yPos(p.value) - 7).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9">${p.value}</text>
-          <text x="${cx}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${esc(String(p.batch).slice(-6))}</text>
+          <text x="${cx}" y="${(yPos(p.value) - 7).toFixed(1)}" text-anchor="middle" fill="#0f1d20" font-size="9">${p.value}</text>
+          <text x="${cx}" y="${H - 8}" text-anchor="middle" fill="#64757a" font-size="8.5">${esc(String(p.batch).slice(-6))}</text>
         `;
       }).join("");
 
@@ -1013,9 +1033,9 @@
             <span class="badge ${esc(finding.status)}">${esc(finding.status)}</span>
           </div>
           <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
-            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#334155" />
+            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#c3cdc7" />
             ${limitLine}
-            <polyline fill="none" stroke="#14b8a6" stroke-width="2" points="${poly}" />
+            <polyline fill="none" stroke="#1238e0" stroke-width="2" points="${poly}" />
             ${dots}
           </svg>
         </div>
@@ -1071,7 +1091,7 @@
 
     function copyErpJson() {
       navigator.clipboard.writeText(document.getElementById("erpJsonPre").textContent);
-      document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>📋 SAP QM / LIMS JSON payload copied to clipboard.</span>";
+      document.getElementById("statusMsg").innerHTML = "<span style='color:#0b7a4b;'>SAP QM / LIMS JSON payload copied to clipboard.</span>";
     }
 
     function downloadErpJson() {
@@ -1085,7 +1105,7 @@
 
     function copyRejectionEmail() {
       navigator.clipboard.writeText(document.getElementById("rejectionEmailPre").textContent);
-      document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>📋 Supplier Quarantine / CAPA Notice copied to clipboard.</span>";
+      document.getElementById("statusMsg").innerHTML = "<span style='color:#0b7a4b;'>Supplier Quarantine / CAPA Notice copied to clipboard.</span>";
     }
 
     function exportCsv() {
@@ -1197,7 +1217,7 @@
           return;
         }
         tbody.innerHTML = cards.map(c => {
-          const barCol = c.quality_score >= 88 ? "#22c55e" : (c.quality_score >= 70 ? "#f59e0b" : "#ef4444");
+          const barCol = c.quality_score >= 88 ? "#0b7a4b" : (c.quality_score >= 70 ? "#d97b00" : "#c8201e");
           const riskCls = c.risk_tier === "PREFERRED" ? "PREFERRED" : (c.risk_tier === "WATCHLIST" ? "WATCHLIST" : "HIGH");
           return `
             <tr>
@@ -1205,8 +1225,8 @@
               <td style="color:var(--muted);">${esc(c.materials || "—")}</td>
               <td>${c.total_batches}</td>
               <td><strong>${c.pass_rate_pct}%</strong></td>
-              <td style="color:${c.oos_batches ? "#fca5a5" : "#86efac"}; font-weight:700;">${c.oos_batches}</td>
-              <td style="color:${c.oot_alerts ? "#fcd34d" : "#94a3b8"}; font-weight:700;">${c.oot_alerts}</td>
+              <td style="color:${c.oos_batches ? "#c8201e" : "#0b7a4b"}; font-weight:700;">${c.oos_batches}</td>
+              <td style="color:${c.oot_alerts ? "#9a5400" : "#64757a"}; font-weight:700;">${c.oot_alerts}</td>
               <td>
                 <div class="score-bar-bg"><div class="score-bar-fill" style="width:${c.quality_score}%; background:${barCol};"></div></div>
                 <strong>${c.quality_score}</strong>/100
@@ -1231,8 +1251,8 @@
         tbody.innerHTML = entries.map(e => {
           const es = e.e_signature;
           const esigCell = es && es.signature_hash
-            ? `<span class="badge PASS">🔒 ${esc(es.signed_by)}</span><br/><code style="font-size:0.71rem; color:#86efac;">${esc(es.signature_hash)}</code>`
-            : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}')" style="padding:3px 9px; font-size:0.73rem;">✍️ Sign</button>`;
+            ? `<span class="badge PASS">${esc(es.signed_by)}</span><br/><code style="font-size:0.71rem; color:#0b7a4b;">${esc(es.signature_hash)}</code>`
+            : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}')" style="padding:3px 9px; font-size:0.73rem;">Sign</button>`;
           return `
             <tr>
               <td><code>${esc(e.audit_id)}</code></td>

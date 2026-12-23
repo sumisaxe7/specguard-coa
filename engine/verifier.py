@@ -53,7 +53,8 @@ def canonicalize_param(name: str) -> str:
     clean = re.sub(r"\s+", " ", (name or "").strip().lower())
     for canon, aliases in PARAM_SYNONYMS.items():
         for alias in aliases:
-            if clean == alias or alias in clean:
+            # Whole words only: a bare substring test read "physical appearance" as "ph".
+            if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", clean):
                 return canon
     return re.sub(r"[^a-z0-9]+", "_", clean).strip("_")
 
@@ -411,7 +412,7 @@ def verify_coa_against_spec(
 
                     if status == "OOS" and any(w in vendor_claim.lower() for w in ("pass", "compli", "ok", "conform")):
                         vendor_trap_count += 1
-                        reason += " ⚠️ VENDOR SPEC TRAP: Supplier marked 'Complies' against a looser vendor spec!"
+                        reason += " VENDOR SPEC TRAP: Supplier marked 'Complies' against a looser vendor spec!"
 
                     hist_vals: List[Tuple[str, float]] = []
                     for hb in historical_batches[-10:]:
