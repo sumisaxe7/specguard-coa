@@ -96,7 +96,6 @@
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <span class="pill">GxP / ALCOA+ Audit Ready</span>
-        <span id="healthPill" class="pill" style="color:#94a3b8;">Checking AI Engine...</span>
       </div>
     </div>
 
@@ -239,13 +238,6 @@
     }
 
     async function init() {
-      try {
-        const h = await (await fetch("/v1/health")).json();
-        const pill = document.getElementById("healthPill");
-        pill.textContent = h.gemini_available ? `AI Vision Ready (${h.model})` : "Demo Mode (Set GEMINI_API_KEY for live PDFs)";
-        pill.style.color = h.gemini_available ? "#86efac" : "#fcd34d";
-      } catch (_) {}
-
       await loadSpecs();
       await loadDemos();
       await loadAuditLog();
