@@ -1,4 +1,4 @@
-"""SpecGuard AI — Pharma & Chemical Supplier CoA QA Workbench (FastAPI Backend)."""
+"""SpecGuard AI v2 — Pharma & Chemical Incoming Quality Control (IQC) SaaS Workbench."""
 
 from __future__ import annotations
 
@@ -6,11 +6,10 @@ import base64
 import hashlib
 import io
 import json
-import os
 import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,8 +18,13 @@ from pydantic import BaseModel
 from PIL import Image
 
 from engine.extractor import CoAExtractor
-from engine.samples import DEMO_COA_CASES, HISTORICAL_BATCHES
-from engine.verifier import DEFAULT_MASTER_SPECS, verify_coa_against_spec
+from engine.samples import DEMO_COA_CASES, HISTORICAL_BATCHES, SEED_SUPPLIER_HISTORY
+from engine.verifier import (
+    DEFAULT_MASTER_SPECS,
+    build_erp_release_payload,
+    compute_supplier_scorecards,
+    verify_coa_against_spec,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -31,9 +35,9 @@ AUDIT_FILE = DATA_DIR / "audit_log.jsonl"
 IST_TZ = timezone(timedelta(hours=5, minutes=30))
 
 app = FastAPI(
-    title="SpecGuard AI — Supplier CoA QA Workbench",
-    description="Automated Supplier CoA extraction, internal Master Spec OOS/OOT verification, and ALCOA+ QA release sheets for Pharma & Chemical plants.",
-    version="0.1.0",
+    title="SpecGuard AI — Pharma & Chemical IQC Workbench",
+    description="Automated Supplier CoA & Multi-Doc IQC Bundle verification, Predictive Supplier Scorecards, 21 CFR Part 11 E-Sign, SAP QM Export, and Supplier Pre-Shipment Portal.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -80,8 +84,9 @@ def _save_spec(spec: Dict[str, Any]) -> None:
 def _append_audit(entry: Dict[str, Any]) -> Dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     record = {
-        "audit_id": f"AUD-{uuid.uuid4().hex[:8].upper()}",
+        "audit_id": entry.get("audit_id") or f"AUD-{uuid.uuid4().hex[:8].upper()}",
         "timestamp_ist": _now_ist(),
+        "event_type": entry.get("event_type") or "verification",
         **entry,
     }
     try:
@@ -92,11 +97,87 @@ def _append_audit(entry: Dict[str, Any]) -> Dict[str, Any]:
     return record
 
 
+def _read_audit_rows() -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+    """Returns (verification_rows_newest_first, esign_map_by_audit_id)."""
+    verify_rows: List[Dict[str, Any]] = []
+    esign_by_id: Dict[str, Dict[str, Any]] = {}
+    if AUDIT_FILE.is_file():
+        for line in AUDIT_FILE.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except Exception:
+                continue
+            if row.get("event_type") == "esign":
+                target = row.get("target_audit_id")
+                if target:
+                    esign_by_id[target] = row.get("e_signature") or {}
+            else:
+                verify_rows.append(row)
+    for r in verify_rows:
+        aid = r.get("audit_id")
+        if aid and aid in esign_by_id:
+            r["e_signature"] = esign_by_id[aid]
+    verify_rows.reverse()
+    return verify_rows, esign_by_id
+
+
+def _extract_coa_from_b64(file_base64: str, filename: str) -> Tuple[Dict[str, Any], str, bool]:
+    raw_b64 = file_base64.split(",", 1)[-1].strip()
+    try:
+        blob = base64.b64decode(raw_b64)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 file: {exc}") from exc
+
+    doc_hash = hashlib.sha256(blob).hexdigest()
+    short_hash = doc_hash[:16].upper()
+
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = CACHE_DIR / f"coa_{doc_hash[:24]}.json"
+    if cache_file.is_file():
+        try:
+            return json.loads(cache_file.read_text(encoding="utf-8")), short_hash, True
+        except Exception:
+            pass
+
+    pages: List[Image.Image] = []
+    if blob[:4] == b"%PDF" or filename.lower().endswith(".pdf"):
+        try:
+            import pypdfium2 as pdfium
+            pdf = pdfium.PdfDocument(blob)
+            for i in range(min(len(pdf), 4)):
+                pages.append(pdf[i].render(scale=200 / 72).to_pil().convert("RGB"))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not render PDF: {exc}") from exc
+    else:
+        try:
+            pages.append(Image.open(io.BytesIO(blob)).convert("RGB"))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not decode image: {exc}") from exc
+
+    try:
+        extracted_coa = extractor.extract(pages)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    try:
+        tmp = cache_file.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(extracted_coa, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(cache_file)
+    except Exception:
+        pass
+
+    return extracted_coa, short_hash, False
+
+
 class UploadVerifyRequest(BaseModel):
     spec_id: str
     file_base64: str
     filename: str = "supplier_coa.pdf"
     reviewer_name: str = "QA Reviewer"
+    iqc_bundle: Optional[Dict[str, Any]] = None
 
 
 class SpecUpdateRequest(BaseModel):
@@ -104,7 +185,30 @@ class SpecUpdateRequest(BaseModel):
     material_name: str
     spec_code: str = "MS-CUSTOM-001"
     category: str = "Pharma API"
+    required_pharmacopeia: Optional[List[str]] = None
+    min_shelf_life_pct: Optional[float] = 75.0
+    required_storage_temp: Optional[str] = None
+    required_declarations: Optional[List[str]] = None
     params: List[Dict[str, Any]]
+
+
+class ESignRequest(BaseModel):
+    signer_name: str
+    signer_role: str = "QA Head / Authorized Signatory"
+    meaning: str = "QA Release / Disposition Approval (21 CFR Part 11)"
+    pin_confirm: str
+    comment: str = ""
+
+
+class SupplierPrecheckRequest(BaseModel):
+    spec_id: str
+    supplier_name: str = ""
+    po_number: str = ""
+    qty_kg: Optional[float] = None
+    demo_id: Optional[str] = None
+    file_base64: Optional[str] = None
+    filename: str = "supplier_coa.pdf"
+    iqc_bundle: Optional[Dict[str, Any]] = None
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -112,9 +216,14 @@ def index():
     return HTMLResponse((BASE_DIR / "static" / "index.html").read_text(encoding="utf-8"))
 
 
+@app.get("/supplier", response_class=HTMLResponse)
+def supplier_portal():
+    return HTMLResponse((BASE_DIR / "static" / "supplier.html").read_text(encoding="utf-8"))
+
+
 @app.get("/v1/health")
 def health():
-    return {"status": "ok", "gemini_available": extractor.is_available(), "model": extractor.model_name}
+    return {"status": "ok", "version": "2.0.0", "vision_ready": extractor.is_available()}
 
 
 @app.get("/v1/specs")
@@ -125,9 +234,11 @@ def list_specs():
 
 @app.post("/v1/specs")
 def upsert_spec(req: SpecUpdateRequest):
-    spec_dict = req.model_dump()
-    _save_spec(spec_dict)
-    return {"status": "saved", "spec": spec_dict}
+    specs = _load_specs()
+    existing = specs.get(req.spec_id, {})
+    merged = {**existing, **{k: v for k, v in req.model_dump().items() if v is not None}}
+    _save_spec(merged)
+    return {"status": "saved", "spec": merged}
 
 
 @app.get("/v1/demos")
@@ -157,8 +268,9 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         raise HTTPException(status_code=404, detail="Master Spec not found.")
 
     coa = demo["coa"]
+    iqc_bundle = demo.get("iqc_bundle") or {}
     history = HISTORICAL_BATCHES.get(eff_spec_id, [])
-    report = verify_coa_against_spec(coa, spec, history)
+    report = verify_coa_against_spec(coa, spec, history, iqc_bundle)
     doc_hash = hashlib.sha256(json.dumps(coa, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper()
     audit_rec = _append_audit({
         "source": f"demo:{demo_id}",
@@ -173,6 +285,7 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         "oos": report["counts"]["oos"],
         "oot": report["counts"]["oot"],
     })
+    erp_payload = build_erp_release_payload(coa, spec, report, audit_rec)
     return {
         "status": "COMPLETED",
         "mode": "demo",
@@ -180,7 +293,9 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         "audit": audit_rec,
         "spec": spec,
         "coa": coa,
+        "iqc_bundle": iqc_bundle,
         "report": report,
+        "erp_payload": erp_payload,
     }
 
 
@@ -191,58 +306,9 @@ def verify_upload(req: UploadVerifyRequest):
     if not spec:
         raise HTTPException(status_code=404, detail="Master Spec not found.")
 
-    raw_b64 = req.file_base64.split(",", 1)[-1].strip()
-    try:
-        blob = base64.b64decode(raw_b64)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid base64 file: {exc}") from exc
-
-    doc_hash = hashlib.sha256(blob).hexdigest()
-    short_hash = doc_hash[:16].upper()
-
-    # Check SHA-256 extraction cache
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = CACHE_DIR / f"coa_{doc_hash[:24]}.json"
-    extracted_coa: Optional[Dict[str, Any]] = None
-    cached = False
-
-    if cache_file.is_file():
-        try:
-            extracted_coa = json.loads(cache_file.read_text(encoding="utf-8"))
-            cached = True
-        except Exception:
-            extracted_coa = None
-
-    if extracted_coa is None:
-        pages: List[Image.Image] = []
-        if blob[:4] == b"%PDF" or req.filename.lower().endswith(".pdf"):
-            try:
-                import pypdfium2 as pdfium
-                pdf = pdfium.PdfDocument(blob)
-                for i in range(min(len(pdf), 4)):
-                    pages.append(pdf[i].render(scale=200 / 72).to_pil().convert("RGB"))
-            except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not render PDF: {exc}") from exc
-        else:
-            try:
-                pages.append(Image.open(io.BytesIO(blob)).convert("RGB"))
-            except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Could not decode image: {exc}") from exc
-
-        try:
-            extracted_coa = extractor.extract(pages)
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-        try:
-            tmp = cache_file.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(extracted_coa, ensure_ascii=False, indent=2), encoding="utf-8")
-            tmp.replace(cache_file)
-        except Exception:
-            pass
-
+    extracted_coa, short_hash, cached = _extract_coa_from_b64(req.file_base64, req.filename)
     history = HISTORICAL_BATCHES.get(req.spec_id, [])
-    report = verify_coa_against_spec(extracted_coa, spec, history)
+    report = verify_coa_against_spec(extracted_coa, spec, history, req.iqc_bundle)
     audit_rec = _append_audit({
         "source": req.filename,
         "reviewer": req.reviewer_name,
@@ -257,7 +323,7 @@ def verify_upload(req: UploadVerifyRequest):
         "oot": report["counts"]["oot"],
         "cached": cached,
     })
-
+    erp_payload = build_erp_release_payload(extracted_coa, spec, report, audit_rec)
     return {
         "status": "COMPLETED",
         "mode": "upload",
@@ -266,22 +332,122 @@ def verify_upload(req: UploadVerifyRequest):
         "audit": audit_rec,
         "spec": spec,
         "coa": extracted_coa,
+        "iqc_bundle": req.iqc_bundle or {},
+        "report": report,
+        "erp_payload": erp_payload,
+    }
+
+
+@app.post("/v1/audit/{audit_id}/esign")
+def esign_audit_record(audit_id: str, req: ESignRequest):
+    signer = (req.signer_name or "").strip()
+    if len(signer) < 2:
+        raise HTTPException(status_code=400, detail="Signer name is required for 21 CFR Part 11 sign-off.")
+    if len((req.pin_confirm or "").strip()) < 4:
+        raise HTTPException(status_code=400, detail="Enter your 4+ character QA PIN / password to attest electronic signature.")
+
+    signed_at = _now_ist()
+    sig_material = f"{audit_id}|{signer}|{req.signer_role}|{req.meaning}|{signed_at}"
+    sig_hash = hashlib.sha256(sig_material.encode("utf-8")).hexdigest()[:24].upper()
+    e_sig = {
+        "signed_by": signer,
+        "signer_role": req.signer_role,
+        "meaning": req.meaning,
+        "comment": (req.comment or "").strip(),
+        "signed_at_ist": signed_at,
+        "signature_hash": f"CFR11-{sig_hash}",
+    }
+    _append_audit({
+        "event_type": "esign",
+        "target_audit_id": audit_id,
+        "e_signature": e_sig,
+    })
+    return {"status": "SIGNED", "audit_id": audit_id, "e_signature": e_sig}
+
+
+@app.get("/v1/scorecards")
+def get_supplier_scorecards():
+    verify_rows, _ = _read_audit_rows()
+    cards = compute_supplier_scorecards(verify_rows, SEED_SUPPLIER_HISTORY)
+    return {"scorecards": cards}
+
+
+@app.post("/v1/supplier/precheck")
+def supplier_precheck(req: SupplierPrecheckRequest):
+    specs = _load_specs()
+    spec = specs.get(req.spec_id)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Buyer Master Spec not found.")
+
+    cached = False
+    bundle = dict(req.iqc_bundle or {})
+    if req.demo_id:
+        demo = DEMO_COA_CASES.get(req.demo_id)
+        if not demo:
+            raise HTTPException(status_code=404, detail="Sample CoA not found.")
+        coa = json.loads(json.dumps(demo["coa"]))
+        if req.supplier_name.strip():
+            coa["supplier_name"] = req.supplier_name.strip()
+        bundle = {**(demo.get("iqc_bundle") or {}), **bundle}
+        doc_hash = hashlib.sha256(json.dumps(coa, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper()
+        source = f"supplier_portal:demo:{req.demo_id}"
+    elif req.file_base64:
+        coa, doc_hash, cached = _extract_coa_from_b64(req.file_base64, req.filename)
+        if req.supplier_name.strip() and not coa.get("supplier_name"):
+            coa["supplier_name"] = req.supplier_name.strip()
+        source = f"supplier_portal:{req.filename}"
+    else:
+        raise HTTPException(status_code=400, detail="Upload a CoA file or choose a sample CoA to pre-check.")
+
+    if req.po_number.strip():
+        bundle["po_number"] = req.po_number.strip()
+    if req.qty_kg is not None:
+        bundle["po_qty_kg"] = req.qty_kg
+        bundle.setdefault("received_qty_kg", req.qty_kg)
+
+    history = HISTORICAL_BATCHES.get(req.spec_id, [])
+    report = verify_coa_against_spec(coa, spec, history, bundle)
+    oos_count = int(report["counts"]["oos"])
+    cleared = oos_count == 0
+    gate_status = "CLEARED_TO_SHIP" if cleared else "SHIPMENT_BLOCKED"
+    gate_pass_id = f"GP-{uuid.uuid4().hex[:8].upper()}" if cleared else None
+
+    blocking_reasons: List[str] = []
+    for f in report.get("findings") or []:
+        if f["status"] == "OOS":
+            blocking_reasons.append(f"{f['parameter']}: {f['reason']}")
+    for c in report.get("iqc_checks") or []:
+        if c["status"] == "OOS":
+            blocking_reasons.append(f"[{c['category']}] {c['check']}: {c['note']}")
+
+    audit_rec = _append_audit({
+        "source": source,
+        "reviewer": f"Supplier Portal ({coa.get('supplier_name') or req.supplier_name or 'Vendor'})",
+        "spec_id": req.spec_id,
+        "material": coa.get("material_name"),
+        "supplier": coa.get("supplier_name") or req.supplier_name,
+        "batch_no": coa.get("batch_no"),
+        "doc_sha256": doc_hash,
+        "verdict": f"{gate_status} ({gate_pass_id})" if gate_pass_id else gate_status,
+        "verdict_code": "GREEN" if cleared else "RED",
+        "oos": oos_count,
+        "oot": report["counts"]["oot"],
+        "cached": cached,
+    })
+    return {
+        "status": "COMPLETED",
+        "gate_status": gate_status,
+        "gate_pass_id": gate_pass_id,
+        "blocking_reasons": blocking_reasons,
+        "doc_sha256": doc_hash,
+        "audit": audit_rec,
+        "spec": spec,
+        "coa": coa,
         "report": report,
     }
 
 
 @app.get("/v1/audit-log")
 def get_audit_log():
-    rows: List[Dict[str, Any]] = []
-    if AUDIT_FILE.is_file():
-        for line in AUDIT_FILE.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line))
-            except Exception:
-                continue
-    rows.reverse()
+    rows, _ = _read_audit_rows()
     return {"entries": rows[:50]}
-

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpecGuard AI — Supplier Pre-Shipment Gate Portal</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #131c31;
+      --card-2: #0f172a;
+      --border: #26344d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0d9488); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+    h1 { margin: 0; font-size: 1.3rem; }
+    .sub { font-size: 0.82rem; color: var(--muted); }
+    .back-link { font-size: 0.78rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: #cbd5e1; text-decoration: none; }
+    .back-link:hover { border-color: var(--accent); color: #fff; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; color: #e2e8f0; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    select, input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.87rem; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+    .col { flex: 1; min-width: 180px; }
+    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 700; font-size: 0.86rem; background: linear-gradient(135deg, #0284c7, #0d9488); color: #fff; }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost { background: var(--card-2); border: 1px solid var(--border); color: #cbd5e1; font-weight: 600; padding: 8px 12px; font-size: 0.8rem; }
+    .btn-ghost:hover { border-color: var(--accent); color: #fff; }
+    .gate-box { border-radius: 12px; padding: 18px 20px; border: 2px solid; margin-bottom: 16px; }
+    .gate-box.CLEARED_TO_SHIP { background: rgba(34,197,94,0.13); border-color: var(--green); }
+    .gate-box.SHIPMENT_BLOCKED { background: rgba(239,68,68,0.13); border-color: var(--red); }
+    .gate-title { font-size: 1.25rem; font-weight: 800; }
+    .gate-box.CLEARED_TO_SHIP .gate-title { color: #86efac; }
+    .gate-box.SHIPMENT_BLOCKED .gate-title { color: #fca5a5; }
+    .gate-pass-pill { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 8px; background: #14532d; border: 1px solid #22c55e; color: #dcfce7; font-family: monospace; font-size: 1rem; font-weight: 800; }
+    ul.block-list { margin: 10px 0 0; padding-left: 18px; color: #fecaca; font-size: 0.86rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; background: var(--card-2); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .badge.PASS { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.OOS { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+    .badge.OOT { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    .status-msg { font-size: 0.84rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">🚚</div>
+        <div>
+          <h1>SpecGuard AI — Supplier Pre-Shipment Gate Portal</h1>
+          <div class="sub">Pre-validate your Certificate of Analysis against the Buyer's Master Specification before dispatching goods</div>
+        </div>
+      </div>
+      <a href="/" class="back-link">&larr; Buyer QA Workbench</a>
+    </div>
+
+    <div class="card">
+      <h2>Submit Batch CoA for Pre-Dispatch Gate Clearance</h2>
+      <div class="row">
+        <div class="col">
+          <label for="specSelect">Buyer Material Specification</label>
+          <select id="specSelect"></select>
+        </div>
+        <div class="col">
+          <label for="supplierName">Supplier Company Name</label>
+          <input id="supplierName" type="text" placeholder="e.g. Sahyadri Excipients Ltd." />
+        </div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label for="poNumber">Buyer Purchase Order (PO) No.</label>
+          <input id="poNumber" type="text" placeholder="e.g. PO-2026-4492" />
+        </div>
+        <div class="col" style="max-width:170px;">
+          <label for="qtyKg">Dispatch Quantity (kg)</label>
+          <input id="qtyKg" type="number" step="any" placeholder="500" />
+        </div>
+        <div class="col">
+          <label for="coaFile">Upload Batch CoA (PDF / Image)</label>
+          <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <button id="checkBtn" onclick="runUploadPrecheck()">🚚 Run Pre-Shipment Gate Check</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="runSamplePrecheck('mcc_clean_release', 'mcc_ph102_excipient')">✅ Demo: Clean Batch (Should Clear)</button>
+          <button class="btn-ghost" onclick="runSamplePrecheck('paracetamol_vendor_trap', 'paracetamol_api_usp')">🛑 Demo: OOS Trap (Should Block)</button>
+          <button class="btn-ghost" onclick="runSamplePrecheck('ipa_unit_conversion_trap', 'ipa_pharma_solvent')">🛑 Demo: Unit + Shelf-Life Block</button>
+        </div>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+    </div>
+
+    <div id="gateResultWrap" style="display:none;">
+      <div id="gateBox" class="gate-box">
+        <div id="gateTitle" class="gate-title"></div>
+        <div id="gateSub" style="font-size:0.88rem; margin-top:4px; color:#e2e8f0;"></div>
+        <div id="gatePassArea"></div>
+        <ul id="blockList" class="block-list" style="display:none;"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Pre-Shipment Verification Breakdown</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Parameter / IQC Check</th><th>Buyer Requirement</th><th>Your Batch Result</th><th>Status</th><th>Note</th></tr></thead>
+            <tbody id="precheckBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    async function loadSpecs() {
+      const data = await (await fetch("/v1/specs")).json();
+      const sel = document.getElementById("specSelect");
+      sel.innerHTML = (data.specs || []).map(s => `<option value="${esc(s.spec_id)}">${esc(s.material_name)} (${esc(s.spec_code)})</option>`).join("");
+    }
+
+    async function runSamplePrecheck(demoId, specId) {
+      document.getElementById("specSelect").value = specId;
+      const st = document.getElementById("statusMsg");
+      st.textContent = "Running pre-shipment specification gate check...";
+      try {
+        const res = await fetch("/v1/supplier/precheck", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            spec_id: specId,
+            demo_id: demoId,
+            supplier_name: document.getElementById("supplierName").value.trim(),
+            po_number: document.getElementById("poNumber").value.trim(),
+            qty_kg: document.getElementById("qtyKg").value ? parseFloat(document.getElementById("qtyKg").value) : null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Pre-check failed");
+        st.textContent = "";
+        renderGateResult(data);
+      } catch (e) {
+        st.innerHTML = `<span style="color:#fca5a5;">${esc(e.message)}</span>`;
+      }
+    }
+
+    async function runUploadPrecheck() {
+      const fi = document.getElementById("coaFile");
+      const st = document.getElementById("statusMsg");
+      if (!fi.files || !fi.files.length) {
+        st.innerHTML = '<span style="color:#fca5a5;">Select a CoA PDF/Image or click one of the 1-click Demo buttons.</span>';
+        return;
+      }
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true;
+      st.textContent = "Extracting CoA and verifying against Buyer Master Spec...";
+      try {
+        const b64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = reject;
+          r.readAsDataURL(fi.files[0]);
+        });
+        const res = await fetch("/v1/supplier/precheck", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            spec_id: document.getElementById("specSelect").value,
+            supplier_name: document.getElementById("supplierName").value.trim(),
+            po_number: document.getElementById("poNumber").value.trim(),
+            qty_kg: document.getElementById("qtyKg").value ? parseFloat(document.getElementById("qtyKg").value) : null,
+            file_base64: b64,
+            filename: fi.files[0].name,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Pre-check failed");
+        st.textContent = "";
+        renderGateResult(data);
+      } catch (e) {
+        st.innerHTML = `<span style="color:#fca5a5;">${esc(e.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderGateResult(data) {
+      document.getElementById("gateResultWrap").style.display = "block";
+      const box = document.getElementById("gateBox");
+      box.className = "gate-box " + data.gate_status;
+      const cleared = data.gate_status === "CLEARED_TO_SHIP";
+      document.getElementById("gateTitle").textContent = cleared
+        ? "🟢 CLEARED TO SHIP — BUYER SPEC VERIFIED"
+        : "🔴 SHIPMENT BLOCKED — DO NOT DISPATCH";
+      document.getElementById("gateSub").textContent = cleared
+        ? `Batch ${data.coa.batch_no || "N/A"} (${data.coa.material_name || data.spec.material_name}) complies with Buyer Master Spec ${data.spec.spec_code}. Attach the Gate Pass ID below to your dispatch invoice.`
+        : `Batch ${data.coa.batch_no || "N/A"} failed Buyer Master Spec ${data.spec.spec_code}. Dispatching this lot will result in warehouse rejection and return freight costs.`;
+
+      const passArea = document.getElementById("gatePassArea");
+      passArea.innerHTML = cleared
+        ? `<div class="gate-pass-pill">GATE PASS ID: ${esc(data.gate_pass_id)}</div>`
+        : "";
+
+      const bl = document.getElementById("blockList");
+      if (!cleared && (data.blocking_reasons || []).length) {
+        bl.style.display = "block";
+        bl.innerHTML = data.blocking_reasons.map(r => `<li>${esc(r)}</li>`).join("");
+      } else {
+        bl.style.display = "none";
+      }
+
+      const rows = [];
+      (data.report.iqc_checks || []).forEach(c => {
+        rows.push(`<tr><td><strong>[${esc(c.category)}] ${esc(c.check)}</strong></td><td>${esc(c.expected)}</td><td>${esc(c.observed)}</td><td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td><td style="font-size:0.79rem;">${esc(c.note)}</td></tr>`);
+      });
+      (data.report.findings || []).forEach(f => {
+        rows.push(`<tr><td><strong>${esc(f.parameter)}</strong></td><td>${esc(f.internal_spec)}</td><td>${esc(f.coa_result)}</td><td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td><td style="font-size:0.79rem;">${esc(f.reason)}</td></tr>`);
+      });
+      document.getElementById("precheckBody").innerHTML = rows.join("");
+    }
+
+    loadSpecs();
+  </script>
+</body>
+</html>
+

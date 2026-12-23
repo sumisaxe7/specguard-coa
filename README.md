@@ -12,3 +12,4 @@ Automated Supplier Certificate of Analysis (CoA) extraction, deterministic Inter
 1. Connect this GitHub repo in Railway (`Dockerfile` is auto-detected).
 2. Set environment variable `GEMINI_API_KEY` (optional: `COA_GEMINI_MODEL=gemini-3-flash-preview`).
 3. Open your Railway public URL — both live PDF uploads and 3 instant built-in Pharma/Chemical demo cases work out of the box.
+

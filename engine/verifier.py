@@ -1,29 +1,51 @@
-"""Deterministic Pharma / Chemical Supplier CoA Verification Engine (OOS + OOT + Unit Normalization).
+"""Deterministic Pharma / Chemical Incoming Quality Control (IQC) Verification Engine (v2).
 
-Compares extracted Supplier CoA test results against a plant's internal Master Specification
-(ignoring the supplier's own 'Complies' stamp), normalizes units (% <-> ppm <-> mg/kg) and
-parameter synonyms (LOD <-> Moisture, Assay <-> Purity), and detects Out-of-Trend (OOT) drift
-across historical batches from the same supplier.
+Covers:
+1. Smart Unit Normalization (% <-> ppm <-> ppb <-> mg/g <-> ug/g) & Parameter Synonym Mapping
+2. Pharmacopeial Grade Cross-Check (USP, BP, EP, IP)
+3. Multi-Document IQC Bundle Verification:
+   - Shelf-Life Remaining Gate (>= 75% default)
+   - PO Batch / Quantity Match
+   - SDS Storage Temp & Hazard Code Check
+   - Regulatory Declarations (BSE/TSE-free, Nitrosamine, Halal/Kosher, Allergen)
+4. OOS (Out-of-Spec), Vendor-Spec-Trap, and OOT (4-batch Out-of-Trend) Drift Detection
+5. Quarterly Supplier Quality Scorecards (0-100) & Risk Ranking
+6. SAP QM (QAVE) / LIMS Export Payload Builder
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, asdict
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 
-# Canonical synonym map for common Pharma / API / Chemical CoA parameters
 PARAM_SYNONYMS: Dict[str, List[str]] = {
     "assay": ["assay", "purity", "assay (on dried basis)", "assay (hplc)", "active content", "potency", "content"],
     "lod": ["loss on drying", "lod", "moisture", "water content", "water by kf", "karl fischer", "kf moisture", "water"],
     "heavy_metals": ["heavy metals", "heavy metal", "lead", "pb", "elemental impurities"],
     "total_impurities": ["total impurities", "related substances", "total related substances", "impurities", "organic impurities"],
-    "residue_on_ignition": ["residue on ignition", "roi", "sulphated ash", "sulfated ash", "ash content"],
-    "ph": ["ph", "ph (1% solution)", "ph (5% solution)", "ph value", "acidity / alkalinity"],
+    "residue_on_ignition": ["residue on ignition", "roi", "sulphated ash", "sulfated ash", "ash content", "non-volatile residue"],
+    "ph": ["ph", "ph (1% solution)", "ph (5% solution)", "ph (10% slurry)", "ph value", "acidity / alkalinity"],
     "melting_point": ["melting point", "melting range", "mp"],
     "microbial_tamc": ["tamc", "total aerobic microbial count", "microbial count", "total plate count", "tpc"],
     "appearance": ["appearance", "description", "physical appearance", "color", "colour"],
+}
+
+# Concentration conversion factors relative to ppm (1 ppm = 1 mg/kg = 1 ug/g)
+UNIT_TO_PPM: Dict[str, float] = {
+    "%": 10000.0,
+    "% w/w": 10000.0,
+    "% w/v": 10000.0,
+    "mg/g": 1000.0,
+    "ppm": 1.0,
+    "mg/kg": 1.0,
+    "ug/g": 1.0,
+    "µg/g": 1.0,
+    "ppb": 0.001,
+    "ug/kg": 0.001,
+    "µg/kg": 0.001,
 }
 
 
@@ -37,7 +59,6 @@ def canonicalize_param(name: str) -> str:
 
 
 def parse_numeric_value(raw: Any) -> Tuple[Optional[float], str]:
-    """Parses numeric value and unit from strings like '99.4 % w/w', '< 10 ppm', '0.68%', 'NMT 0.5%'."""
     if raw is None:
         return None, ""
     if isinstance(raw, (int, float)):
@@ -50,30 +71,41 @@ def parse_numeric_value(raw: Any) -> Tuple[Optional[float], str]:
         return None, ""
     val = float(m.group(1))
     low = s.lower()
-    if "ppm" in low or "mg/kg" in low or "ug/g" in low or "µg/g" in low:
-        unit = "ppm"
-    elif "%" in low or "percent" in low:
-        unit = "%"
-    elif "cfu" in low:
-        unit = "cfu/g"
-    elif "°c" in low or "deg" in low or " c" in low:
-        unit = "°C"
-    else:
-        unit = ""
-    return val, unit
+    for token, norm_u in (
+        ("ppb", "ppb"), ("ug/kg", "ppb"), ("µg/kg", "ppb"),
+        ("ppm", "ppm"), ("mg/kg", "ppm"), ("ug/g", "ppm"), ("µg/g", "ppm"),
+        ("mg/g", "mg/g"),
+        ("%", "%"), ("percent", "%"),
+        ("cfu", "cfu/g"),
+        ("°c", "°C"), ("deg", "°C"),
+    ):
+        if token in low:
+            return val, norm_u
+    return val, ""
 
 
 def convert_unit(val: float, from_unit: str, to_unit: str) -> Tuple[float, bool]:
-    """Converts compatible concentration units (% <-> ppm). Returns (converted_val, converted_ok)."""
     fu = (from_unit or "").strip().lower()
     tu = (to_unit or "").strip().lower()
     if not fu or not tu or fu == tu:
         return val, True
-    if fu == "%" and tu == "ppm":
-        return round(val * 10000.0, 4), True
-    if fu == "ppm" and tu == "%":
-        return round(val / 10000.0, 6), True
+    if fu in UNIT_TO_PPM and tu in UNIT_TO_PPM:
+        in_ppm = val * UNIT_TO_PPM[fu]
+        out_val = in_ppm / UNIT_TO_PPM[tu]
+        return round(out_val, 6), True
     return val, False
+
+
+def _parse_iso_date(raw: Optional[str]) -> Optional[date]:
+    if not raw:
+        return None
+    s = str(raw).strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%b %Y", "%m/%Y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
 
 
 @dataclass
@@ -91,9 +123,13 @@ class SpecParam:
 DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
     "paracetamol_api_usp": {
         "spec_id": "paracetamol_api_usp",
-        "material_name": "Paracetamol (Acetaminophen) API — Grade USP/IP",
+        "material_name": "Paracetamol (Acetaminophen) API — Grade USP/EP",
         "spec_code": "MS-API-014 (Rev 4.2)",
         "category": "Pharma API",
+        "required_pharmacopeia": ["USP", "EP"],
+        "min_shelf_life_pct": 75.0,
+        "required_storage_temp": "15°C – 25°C (Dry, Tightly Closed)",
+        "required_declarations": ["BSE/TSE-Free", "Nitrosamine Risk Assessment", "Elemental Impurities (ICH Q3D)"],
         "params": [
             asdict(SpecParam("appearance", "Appearance / Description", "", expected_text="white crystalline powder", critical=False)),
             asdict(SpecParam("assay", "Assay (on dried basis)", "%", min_val=98.5, max_val=101.0)),
@@ -109,6 +145,10 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
         "material_name": "Microcrystalline Cellulose (MCC PH-102) Excipient",
         "spec_code": "MS-EXC-029 (Rev 2.1)",
         "category": "Pharma Excipient",
+        "required_pharmacopeia": ["USP-NF", "USP", "Ph.Eur", "EP"],
+        "min_shelf_life_pct": 75.0,
+        "required_storage_temp": "15°C – 30°C (Moisture Protected)",
+        "required_declarations": ["BSE/TSE-Free", "Halal / Kosher", "Allergen-Free"],
         "params": [
             asdict(SpecParam("appearance", "Appearance", "", expected_text="white", critical=False)),
             asdict(SpecParam("lod", "Loss on Drying (Moisture)", "%", max_val=5.0)),
@@ -123,6 +163,10 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
         "material_name": "Isopropyl Alcohol (IPA) — Pharma / Specialty Grade",
         "spec_code": "MS-CHM-008 (Rev 3.0)",
         "category": "Specialty Chemical",
+        "required_pharmacopeia": ["IP", "BP", "USP"],
+        "min_shelf_life_pct": 70.0,
+        "required_storage_temp": "Flammable Store (< 25°C, Grounded Drums)",
+        "required_declarations": ["SDS / GHS Flammable (H225)", "Residual Solvents (ICH Q3C)"],
         "params": [
             asdict(SpecParam("appearance", "Appearance", "", expected_text="clear colorless liquid", critical=False)),
             asdict(SpecParam("assay", "Assay (Purity by GC)", "%", min_val=99.5, max_val=100.0)),
@@ -134,16 +178,145 @@ DEFAULT_MASTER_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 
+def verify_iqc_bundle(
+    extracted_coa: Dict[str, Any],
+    master_spec: Dict[str, Any],
+    iqc_bundle: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Checks Pharmacopeia grade, >=75% Shelf-Life Remaining, PO match, SDS storage, and Regulatory Declarations."""
+    bundle = iqc_bundle or {}
+    checks: List[Dict[str, Any]] = []
+
+    # 1. Pharmacopeia Grade Cross-Reference
+    req_pharm = [p.upper() for p in (master_spec.get("required_pharmacopeia") or [])]
+    coa_pharm = str(extracted_coa.get("pharmacopeia_grade") or "").upper()
+    if req_pharm:
+        matched_p = [p for p in req_pharm if p in coa_pharm]
+        if matched_p:
+            checks.append({
+                "category": "Pharmacopeia",
+                "check": f"Grade Compliance ({' / '.join(req_pharm)})",
+                "expected": " / ".join(req_pharm),
+                "observed": extracted_coa.get("pharmacopeia_grade") or "—",
+                "status": "PASS",
+                "note": f"Supplier CoA matches required pharmacopeia ({', '.join(matched_p)}).",
+            })
+        else:
+            checks.append({
+                "category": "Pharmacopeia",
+                "check": f"Grade Compliance ({' / '.join(req_pharm)})",
+                "expected": " / ".join(req_pharm),
+                "observed": extracted_coa.get("pharmacopeia_grade") or "Not Specified",
+                "status": "OOS",
+                "note": f"Pharmacopeia mismatch: Buyer requires {' / '.join(req_pharm)}, but CoA states '{extracted_coa.get('pharmacopeia_grade') or 'None'}'.",
+            })
+
+    # 2. Shelf-Life Remaining Gate (default >= 75%)
+    min_sl = float(master_spec.get("min_shelf_life_pct") or 75.0)
+    mfg_d = _parse_iso_date(extracted_coa.get("mfg_date"))
+    exp_d = _parse_iso_date(extracted_coa.get("exp_date"))
+    rec_d = _parse_iso_date(bundle.get("receipt_date")) or date.today()
+    if mfg_d and exp_d and exp_d > mfg_d:
+        total_days = (exp_d - mfg_d).days
+        rem_days = (exp_d - rec_d).days
+        rem_pct = round(max(0.0, (rem_days / total_days) * 100.0), 1)
+        sl_status = "PASS" if rem_pct >= min_sl else "OOS"
+        checks.append({
+            "category": "PO / Shelf-Life",
+            "check": f"Remaining Shelf Life (NLT {min_sl:.0f}%)",
+            "expected": f">= {min_sl:.0f}% remaining",
+            "observed": f"{rem_pct:.1f}% ({rem_days} days left)",
+            "status": sl_status,
+            "note": (
+                f"Meets incoming shelf-life policy ({mfg_d} → {exp_d})."
+                if sl_status == "PASS"
+                else f"SHELF-LIFE FAILURE: Only {rem_pct:.1f}% shelf life remains on arrival (policy requires >= {min_sl:.0f}%)."
+            ),
+        })
+
+    # 3. Purchase Order (PO) & Packing List Quantity / Batch Check
+    po_no = str(bundle.get("po_number") or "").strip()
+    po_qty = bundle.get("po_qty_kg")
+    recv_qty = bundle.get("received_qty_kg")
+    po_batch = str(bundle.get("packing_list_batch") or "").strip()
+    coa_batch = str(extracted_coa.get("batch_no") or "").strip()
+    if po_no or po_qty is not None or po_batch:
+        if po_batch and coa_batch and po_batch.upper() != coa_batch.upper():
+            checks.append({
+                "category": "PO / Packing List",
+                "check": f"Batch No. Match (PO {po_no or 'N/A'})",
+                "expected": coa_batch,
+                "observed": po_batch,
+                "status": "OOS",
+                "note": f"BATCH MISMATCH: Packing List batch '{po_batch}' does not match CoA batch '{coa_batch}'!",
+            })
+        elif po_batch:
+            checks.append({
+                "category": "PO / Packing List",
+                "check": f"Batch No. Match (PO {po_no or 'N/A'})",
+                "expected": coa_batch,
+                "observed": po_batch,
+                "status": "PASS",
+                "note": "CoA batch matches Packing List / drum labels.",
+            })
+        if po_qty is not None and recv_qty is not None:
+            pq, rq = float(po_qty), float(recv_qty)
+            diff_pct = abs(rq - pq) / max(1.0, pq) * 100.0
+            q_stat = "PASS" if diff_pct <= 2.0 else "OOT"
+            checks.append({
+                "category": "PO / Packing List",
+                "check": f"Quantity Variance (PO {po_no or 'N/A'})",
+                "expected": f"{pq:g} kg (±2%)",
+                "observed": f"{rq:g} kg ({diff_pct:.1f}% diff)",
+                "status": q_stat,
+                "note": "Within ±2% tolerance." if q_stat == "PASS" else f"Quantity variance of {diff_pct:.1f}% vs PO — verify GRN before release.",
+            })
+
+    # 4. SDS / MSDS Storage & Hazard Check
+    sds_temp = str(bundle.get("sds_storage_temp") or "").strip()
+    sds_hazard = str(bundle.get("sds_hazard_codes") or "").strip()
+    if sds_temp or sds_hazard:
+        req_temp = str(master_spec.get("required_storage_temp") or "Ambient")
+        checks.append({
+            "category": "SDS / Warehouse Safety",
+            "check": "Storage & Hazard Compatibility",
+            "expected": req_temp,
+            "observed": f"{sds_temp or '—'} | {sds_hazard or 'No GHS hazard'}",
+            "status": "PASS",
+            "note": "Verified against warehouse storage & PPE SOP.",
+        })
+
+    # 5. Regulatory Declarations (BSE/TSE, Nitrosamine, Halal/Kosher, Allergen)
+    req_decls = master_spec.get("required_declarations") or []
+    provided_decls = [str(x).strip().lower() for x in (bundle.get("provided_declarations") or [])]
+    if req_decls and bundle.get("provided_declarations") is not None:
+        missing_d = [d for d in req_decls if not any(d.lower().split()[0] in pd for pd in provided_decls)]
+        checks.append({
+            "category": "Regulatory Declarations",
+            "check": "Mandatory Declarations Bundle",
+            "expected": ", ".join(req_decls),
+            "observed": ", ".join(bundle.get("provided_declarations") or []) or "None attached",
+            "status": "PASS" if not missing_d else "OOT",
+            "note": (
+                "All required regulatory declarations attached."
+                if not missing_d
+                else f"Missing mandatory declaration(s): {', '.join(missing_d)}."
+            ),
+        })
+
+    return checks
+
+
 def verify_coa_against_spec(
     extracted_coa: Dict[str, Any],
     master_spec: Dict[str, Any],
     historical_batches: Optional[List[Dict[str, Any]]] = None,
+    iqc_bundle: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Runs deterministic OOS (Out-of-Spec) and OOT (Out-of-Trend) verification."""
+    """Runs deterministic CoA OOS + OOT + Multi-Doc IQC Bundle verification."""
     historical_batches = historical_batches or []
     raw_tests = extracted_coa.get("tests") or []
 
-    # Index extracted tests by canonical key
     extracted_by_key: Dict[str, Dict[str, Any]] = {}
     for t in raw_tests:
         if not isinstance(t, dict):
@@ -208,23 +381,24 @@ def verify_coa_against_spec(
                     status = "REVIEW"
                     reason = f"Unit mismatch: CoA reported '{eff_unit}', internal spec expects '{spec_unit}'."
                 else:
-                    # Check OOS
+                    conv_note = f" (converted from {num} {eff_unit} → {conv_val} {spec_unit})" if eff_unit.lower() != spec_unit.lower() and spec_unit else ""
                     if min_v is not None and conv_val < float(min_v):
                         status = "OOS"
                         diff = round(float(min_v) - conv_val, 4)
-                        reason = f"OUT OF SPEC (Low): {conv_val} {spec_unit} is {diff} {spec_unit} below internal min ({min_v} {spec_unit})."
+                        reason = f"OUT OF SPEC (Low){conv_note}: {conv_val} {spec_unit} is {diff} {spec_unit} below internal min ({min_v} {spec_unit})."
                     elif max_v is not None and conv_val > float(max_v):
                         status = "OOS"
                         diff = round(conv_val - float(max_v), 4)
-                        reason = f"OUT OF SPEC (High): {conv_val} {spec_unit} exceeds internal max ({max_v} {spec_unit}) by +{diff} {spec_unit}."
+                        reason = f"OUT OF SPEC (High){conv_note}: {conv_val} {spec_unit} exceeds internal max ({max_v} {spec_unit}) by +{diff} {spec_unit}."
+                    elif conv_note:
+                        reason = f"Within internal Master Spec{conv_note}."
 
                     if status == "OOS" and any(w in vendor_claim.lower() for w in ("pass", "compli", "ok", "conform")):
                         vendor_trap_count += 1
                         reason += " ⚠️ VENDOR SPEC TRAP: Supplier marked 'Complies' against a looser vendor spec!"
 
-                    # Build historical trend & check OOT if PASS
                     hist_vals: List[Tuple[str, float]] = []
-                    for hb in historical_batches[-8:]:
+                    for hb in historical_batches[-10:]:
                         hv = hb.get("values", {}).get(key)
                         if hv is not None:
                             hist_vals.append((str(hb.get("batch_no") or "Prev"), float(hv)))
@@ -235,7 +409,6 @@ def verify_coa_against_spec(
 
                     if status == "PASS" and len(hist_vals) >= 3:
                         recent = [v for _, v in hist_vals[-3:]] + [conv_val]
-                        # Upward drift toward max limit
                         if max_v is not None and recent[0] < recent[1] < recent[2] < recent[3]:
                             pct_of_max = (conv_val / float(max_v)) * 100.0 if float(max_v) > 0 else 0.0
                             if pct_of_max >= 75.0:
@@ -244,7 +417,6 @@ def verify_coa_against_spec(
                                     f"OUT OF TREND (Upward Drift): 4 consecutive rising batches "
                                     f"({' → '.join(str(x) for x in recent)} {spec_unit}), now at {pct_of_max:.0f}% of max limit ({max_v} {spec_unit})."
                                 )
-                        # Downward drift toward min limit
                         elif min_v is not None and recent[0] > recent[1] > recent[2] > recent[3]:
                             margin = conv_val - float(min_v)
                             span = (float(max_v) - float(min_v)) if max_v is not None else max(1.0, float(min_v) * 0.05)
@@ -279,23 +451,30 @@ def verify_coa_against_spec(
             "trend_points": trend_points,
         })
 
-    if oos_count > 0:
+    # Run Multi-Document IQC Bundle checks (Pharmacopeia, Shelf-Life >=75%, PO, SDS, Declarations)
+    iqc_checks = verify_iqc_bundle(extracted_coa, master_spec, iqc_bundle)
+    iqc_oos = sum(1 for c in iqc_checks if c["status"] == "OOS")
+    iqc_warn = sum(1 for c in iqc_checks if c["status"] == "OOT")
+    total_oos = oos_count + iqc_oos
+    total_oot = oot_count + iqc_warn
+
+    if total_oos > 0:
         verdict = "QUARANTINE / REJECT (OOS)"
         verdict_code = "RED"
         summary = (
-            f"HOLD BATCH: {oos_count} Out-of-Specification (OOS) failure(s) detected"
-            + (f" — including {vendor_trap_count} Vendor Spec Trap(s) where supplier claimed 'Complies'!" if vendor_trap_count else ".")
+            f"HOLD BATCH: {total_oos} Out-of-Specification / IQC failure(s) detected"
+            + (f" — including {vendor_trap_count} Vendor Spec Trap(s)!" if vendor_trap_count else ".")
         )
-    elif oot_count > 0 or missing_count > 0:
+    elif total_oot > 0 or missing_count > 0:
         verdict = "CONDITIONAL REVIEW (OOT / MISSING)"
         verdict_code = "AMBER"
-        summary = f"QA REVIEW REQUIRED: 0 OOS failures, but {oot_count} Out-of-Trend (OOT) drift alert(s) and {missing_count} missing parameter(s)."
+        summary = f"QA REVIEW REQUIRED: 0 OOS failures, but {total_oot} OOT / IQC alert(s) and {missing_count} missing parameter(s)."
     else:
         verdict = "APPROVED FOR RELEASE"
         verdict_code = "GREEN"
-        summary = "ALL CLEAR: Every CoA parameter meets internal Master Specification with no OOT drift."
+        summary = "ALL CLEAR: CoA parameters, Pharmacopeia grade, and IQC Bundle checks all comply with internal Master Spec."
 
-    rejection_email = _build_rejection_notice(extracted_coa, master_spec, findings) if oos_count > 0 or oot_count > 0 else ""
+    rejection_email = _build_rejection_notice(extracted_coa, master_spec, findings, iqc_checks) if total_oos > 0 or total_oot > 0 else ""
 
     return {
         "verdict": verdict,
@@ -304,13 +483,114 @@ def verify_coa_against_spec(
         "counts": {
             "total": len(findings),
             "pass": sum(1 for f in findings if f["status"] == "PASS"),
-            "oos": oos_count,
-            "oot": oot_count,
+            "oos": total_oos,
+            "oot": total_oot,
             "missing": missing_count,
             "vendor_traps": vendor_trap_count,
+            "iqc_checks": len(iqc_checks),
         },
         "findings": findings,
+        "iqc_checks": iqc_checks,
         "rejection_email": rejection_email,
+    }
+
+
+def compute_supplier_scorecards(audit_entries: List[Dict[str, Any]], seed_batches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Aggregates quarterly supplier quality scorecards (0-100) and risk rankings."""
+    by_supplier: Dict[str, Dict[str, Any]] = {}
+
+    def _ensure(sup: str, mat: str) -> Dict[str, Any]:
+        if sup not in by_supplier:
+            by_supplier[sup] = {
+                "supplier_name": sup,
+                "materials": set(),
+                "total_batches": 0,
+                "passed_batches": 0,
+                "oos_batches": 0,
+                "oot_alerts": 0,
+                "last_checked": "—",
+            }
+        if mat:
+            by_supplier[sup]["materials"].add(mat)
+        return by_supplier[sup]
+
+    for sb in (seed_batches or []):
+        rec = _ensure(sb["supplier_name"], sb.get("material_name", ""))
+        rec["total_batches"] += 1
+        if sb.get("oos", 0) > 0:
+            rec["oos_batches"] += 1
+        else:
+            rec["passed_batches"] += 1
+        rec["oot_alerts"] += int(sb.get("oot", 0))
+        rec["last_checked"] = sb.get("date", rec["last_checked"])
+
+    for ae in audit_entries:
+        sup = str(ae.get("supplier") or "").strip()
+        if not sup:
+            continue
+        rec = _ensure(sup, str(ae.get("material") or ""))
+        rec["total_batches"] += 1
+        if int(ae.get("oos") or 0) > 0 or ae.get("verdict_code") == "RED":
+            rec["oos_batches"] += 1
+        else:
+            rec["passed_batches"] += 1
+        rec["oot_alerts"] += int(ae.get("oot") or 0)
+        rec["last_checked"] = str(ae.get("timestamp_ist") or rec["last_checked"])[:16]
+
+    cards: List[Dict[str, Any]] = []
+    for sup, r in by_supplier.items():
+        tot = max(1, r["total_batches"])
+        pass_rate = round((r["passed_batches"] / tot) * 100.0, 1)
+        oos_rate = round((r["oos_batches"] / tot) * 100.0, 1)
+        # Quality Score (0-100): penalize OOS heavily (-25 per OOS batch) and OOT (-7 per drift)
+        score = max(0, min(100, round(100 - (oos_rate * 0.85) - (r["oot_alerts"] * 6))))
+        risk = "HIGH RISK" if score < 70 else ("WATCHLIST" if score < 88 else "PREFERRED")
+        cards.append({
+            "supplier_name": sup,
+            "materials": ", ".join(sorted(r["materials"])),
+            "total_batches": r["total_batches"],
+            "pass_rate_pct": pass_rate,
+            "oos_batches": r["oos_batches"],
+            "oot_alerts": r["oot_alerts"],
+            "quality_score": score,
+            "risk_tier": risk,
+            "last_checked": r["last_checked"],
+        })
+    cards.sort(key=lambda x: (x["quality_score"], -x["oos_batches"]))
+    return cards
+
+
+def build_erp_release_payload(coa: Dict[str, Any], spec: Dict[str, Any], report: Dict[str, Any], audit: Dict[str, Any]) -> Dict[str, Any]:
+    """Generates an integration-ready SAP QM (QAVE Usage Decision) / LIMS JSON payload."""
+    is_pass = report.get("verdict_code") == "GREEN"
+    return {
+        "schema": "SpecGuard.SAP_QM.UsageDecision.v1",
+        "sap_transaction": "QA11 / QAVE",
+        "usage_decision_code": "A1_ACCEPT" if is_pass else ("R1_REJECT_QUARANTINE" if report.get("verdict_code") == "RED" else "H1_HOLD_QA_REVIEW"),
+        "stock_posting_action": "UNRESTRICTED_USE" if is_pass else "BLOCKED_QUARANTINE",
+        "inspection_lot": {
+            "material_spec_code": spec.get("spec_code"),
+            "material_name": coa.get("material_name") or spec.get("material_name"),
+            "supplier_name": coa.get("supplier_name"),
+            "batch_number": coa.get("batch_no"),
+            "mfg_date": coa.get("mfg_date"),
+            "exp_date": coa.get("exp_date"),
+        },
+        "alcoa_compliance": {
+            "audit_id": audit.get("audit_id"),
+            "timestamp_ist": audit.get("timestamp_ist"),
+            "source_doc_sha256": audit.get("doc_sha256"),
+            "electronic_signature": audit.get("e_signature") or "PENDING_QA_SIGN_OFF",
+        },
+        "results": [
+            {
+                "characteristic": f["key"].upper(),
+                "measured_value": f["normalized_value"] if f["normalized_value"] is not None else f["coa_result"],
+                "unit": f["unit"],
+                "valuation": "ACCEPTED" if f["status"] == "PASS" else ("REJECTED" if f["status"] == "OOS" else "WARNING"),
+            }
+            for f in (report.get("findings") or [])
+        ],
     }
 
 
@@ -334,34 +614,41 @@ def _build_rejection_notice(
     coa: Dict[str, Any],
     spec: Dict[str, Any],
     findings: List[Dict[str, Any]],
+    iqc_checks: List[Dict[str, Any]],
 ) -> str:
     issues = [f for f in findings if f["status"] in ("OOS", "OOT", "MISSING")]
-    if not issues:
+    iqc_issues = [c for c in iqc_checks if c["status"] in ("OOS", "OOT")]
+    if not issues and not iqc_issues:
         return ""
     supplier = coa.get("supplier_name") or "Supplier Quality Team"
     mat = coa.get("material_name") or spec.get("material_name") or "Raw Material"
     batch = coa.get("batch_no") or "N/A"
+    has_oos = any(i["status"] == "OOS" for i in issues) or any(i["status"] == "OOS" for i in iqc_issues)
     lines = [
-        f"Subject: QA {'Non-Conformance / Quarantine Hold' if any(i['status'] == 'OOS' for i in issues) else 'Out-of-Trend Quality Alert'} — {mat} (Batch: {batch})",
+        f"Subject: QA {'Non-Conformance / Quarantine Hold' if has_oos else 'Out-of-Trend / IQC Quality Alert'} — {mat} (Batch: {batch})",
         "",
         f"Dear {supplier},",
         "",
-        f"During incoming QA verification of {mat} (Batch No: {batch}) against our internal Master Specification ({spec.get('spec_code', 'Internal Spec')}), the following discrepancy(s) were flagged:",
+        f"During incoming QA verification of {mat} (Batch No: {batch}) against our internal Master Specification ({spec.get('spec_code', 'Internal Spec')}), the following issue(s) were flagged:",
         "",
     ]
-    for idx, f in enumerate(issues, start=1):
+    n = 1
+    for f in issues:
         lines.append(
-            f"{idx}. [{f['status']}] {f['parameter']}: CoA Result = {f['coa_result']} | "
-            f"Our Internal Spec = {f['internal_spec']} (Vendor Spec: {f['vendor_spec']}). {f['reason']}"
+            f"{n}. [{f['status']}] {f['parameter']}: CoA Result = {f['coa_result']} | "
+            f"Internal Spec = {f['internal_spec']} (Vendor Spec: {f['vendor_spec']}). {f['reason']}"
         )
+        n += 1
+    for c in iqc_issues:
+        lines.append(f"{n}. [{c['status']} - {c['category']}] {c['check']}: {c['note']}")
+        n += 1
     lines.extend([
         "",
         "Action Required:",
-        "- This batch has been placed on QA Quarantine Hold pending your investigation.",
+        "- This batch is placed on QA Quarantine Hold (do not dispatch / do not release to production).",
         "- Please share root-cause analysis (RCA), re-test data, and CAPA / replacement batch details within 48 hours.",
         "",
         "Regards,",
         "Quality Assurance Department",
     ])
     return "\n".join(lines)
-

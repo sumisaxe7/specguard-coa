@@ -1,4 +1,4 @@
-"""Built-in Realistic Pharma & Chemical CoA Demo Cases + Historical Batch Data for OOT Trends."""
+"""Built-in Realistic Pharma & Chemical CoA + IQC Bundle Demo Cases + Historical Batch Data."""
 
 from __future__ import annotations
 
@@ -24,13 +24,33 @@ HISTORICAL_BATCHES: Dict[str, List[Dict[str, Any]]] = {
     ],
 }
 
+# Seed quarterly history so Supplier Scorecard tab looks realistic on Day 1
+SEED_SUPPLIER_HISTORY: List[Dict[str, Any]] = [
+    {"supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)", "material_name": "Paracetamol API", "date": "2026-10-30", "oos": 0, "oot": 1},
+    {"supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)", "material_name": "Paracetamol API", "date": "2026-11-28", "oos": 0, "oot": 1},
+    {"supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)", "material_name": "MCC PH-102", "date": "2026-10-18", "oos": 0, "oot": 0},
+    {"supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)", "material_name": "MCC PH-102", "date": "2026-11-21", "oos": 0, "oot": 0},
+    {"supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)", "material_name": "IPA Pharma Grade", "date": "2026-10-12", "oos": 0, "oot": 0},
+    {"supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)", "material_name": "IPA Pharma Grade", "date": "2026-11-19", "oos": 1, "oot": 0},
+]
+
 
 DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
     "paracetamol_vendor_trap": {
         "demo_id": "paracetamol_vendor_trap",
-        "title": "Paracetamol API — Vendor Spec Trap (OOS) + Impurity Drift (OOT)",
-        "subtitle": "Supplier marked LOD 0.68% as 'Complies' (loose NMT 1.0% vendor spec), but fails our internal NMT 0.50% limit + 4-batch impurity OOT drift!",
+        "title": "Paracetamol API — Vendor Spec Trap (OOS) + Impurity Drift (OOT) + Missing Nitrosamine",
+        "subtitle": "LOD 0.68% fails internal NMT 0.50% (vendor claimed Complies), 4-batch impurity OOT drift, and Nitrosamine declaration missing!",
         "spec_id": "paracetamol_api_usp",
+        "iqc_bundle": {
+            "po_number": "PO-2026-4418",
+            "po_qty_kg": 500,
+            "received_qty_kg": 500,
+            "packing_list_batch": "PARA-26-132",
+            "receipt_date": "2026-12-23",
+            "sds_storage_temp": "15°C – 25°C Dry Store",
+            "sds_hazard_codes": "GHS07 (Irritant) — Dust Mask / Gloves",
+            "provided_declarations": ["BSE/TSE-Free", "Elemental Impurities (ICH Q3D)"],
+        },
         "coa": {
             "material_name": "Paracetamol BP/USP/IP Micronized",
             "supplier_name": "Deccan Fine Chem Pvt. Ltd. (Taloja MIDC)",
@@ -52,9 +72,19 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
     },
     "mcc_clean_release": {
         "demo_id": "mcc_clean_release",
-        "title": "MCC PH-102 Excipient — Clean Batch Release (All Pass)",
-        "subtitle": "All 6 parameters pass internal Master Spec with stable trend → instant ALCOA+ QA Material Release PDF.",
+        "title": "MCC PH-102 Excipient — Full IQC Pass & Ready for SAP Release",
+        "subtitle": "All 6 CoA params, 98% Shelf-Life, PO Qty, SDS & BSE/TSE/Halal declarations pass → 21 CFR Part 11 E-Sign & SAP QAVE Ready.",
         "spec_id": "mcc_ph102_excipient",
+        "iqc_bundle": {
+            "po_number": "PO-2026-4492",
+            "po_qty_kg": 1000,
+            "received_qty_kg": 1000,
+            "packing_list_batch": "MCC-26-489",
+            "receipt_date": "2026-12-23",
+            "sds_storage_temp": "15°C – 30°C Moisture Protected",
+            "sds_hazard_codes": "Non-Hazardous Dust",
+            "provided_declarations": ["BSE/TSE-Free", "Halal / Kosher", "Allergen-Free"],
+        },
         "coa": {
             "material_name": "Microcrystalline Cellulose PH-102",
             "supplier_name": "Sahyadri Excipients Ltd. (Ankleshwar)",
@@ -75,15 +105,25 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
     },
     "ipa_unit_conversion_trap": {
         "demo_id": "ipa_unit_conversion_trap",
-        "title": "IPA Pharma Solvent — Hidden Unit-Conversion OOS (% → ppm)",
-        "subtitle": "Supplier reported Non-Volatile Residue as 0.0025% (= 25 ppm), silently exceeding our internal 20 ppm limit!",
+        "title": "IPA Pharma Solvent — Unit Conversion (% → ppm) + Short Shelf-Life Trap",
+        "subtitle": "Non-Volatile Residue 0.0025% (= 25 ppm > 20 ppm OOS!) AND only 62% shelf life remaining (< 70% policy)!",
         "spec_id": "ipa_pharma_solvent",
+        "iqc_bundle": {
+            "po_number": "PO-2026-4501",
+            "po_qty_kg": 800,
+            "received_qty_kg": 800,
+            "packing_list_batch": "IPA-26-774",
+            "receipt_date": "2026-12-23",
+            "sds_storage_temp": "Flammable Store (< 25°C, Grounded Drums)",
+            "sds_hazard_codes": "GHS02 Flammable Liquid (H225)",
+            "provided_declarations": ["SDS / GHS Flammable (H225)", "Residual Solvents (ICH Q3C)"],
+        },
         "coa": {
             "material_name": "Isopropyl Alcohol (IPA) 99.5% Pharma Grade",
             "supplier_name": "Konkan Solvents & Chemicals (Mahad MIDC)",
             "batch_no": "IPA-26-774",
-            "mfg_date": "2026-12-08",
-            "exp_date": "2028-12-07",
+            "mfg_date": "2026-03-15",
+            "exp_date": "2028-03-14",
             "coa_date": "2026-12-20",
             "pharmacopeia_grade": "IP / BP",
             "tests": [
@@ -96,4 +136,3 @@ DEMO_COA_CASES: Dict[str, Dict[str, Any]] = {
         },
     },
 }
-

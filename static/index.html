@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SpecGuard AI — Pharma &amp; Chemical Supplier CoA QA Workbench</title>
+  <title>SpecGuard AI — Pharma &amp; Chemical IQC Workbench</title>
   <style>
     :root {
       --bg: #0b1220;
@@ -20,26 +20,33 @@
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 20px 60px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 20px 20px 64px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px; }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .logo { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, #0d9488, #0284c7); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; color: #fff; }
-    h1 { margin: 0; font-size: 1.35rem; color: #f8fafc; }
-    .sub { margin: 2px 0 0; font-size: 0.84rem; color: var(--muted); }
-    .pill { font-size: 0.76rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: #5eead4; font-weight: 600; }
-    .grid-2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #0d9488, #0284c7); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1rem; color: #fff; }
+    h1 { margin: 0; font-size: 1.32rem; color: #f8fafc; }
+    .sub { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+    .pill { font-size: 0.75rem; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: #5eead4; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    .pill-link { background: rgba(14,165,233,0.14); border-color: rgba(56,189,248,0.45); color: #7dd3fc; cursor: pointer; }
+    .pill-link:hover { background: rgba(14,165,233,0.25); color: #fff; }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+    .tab-btn.active { background: linear-gradient(135deg, rgba(13,148,136,0.28), rgba(2,132,199,0.28)); border-color: var(--accent); color: #fff; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1.22fr 0.78fr; gap: 16px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 10px; font-size: 1rem; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-    select, input[type="text"], input[type="file"], input[type="number"] {
+    .card h2 { margin: 0 0 10px; font-size: 0.98rem; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    select, input[type="text"], input[type="file"], input[type="number"], input[type="password"] {
       width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--card-2); color: var(--text); font-size: 0.88rem;
+      background: var(--card-2); color: var(--text); font-size: 0.86rem;
     }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-    .col { flex: 1; min-width: 170px; }
+    .col { flex: 1; min-width: 160px; }
     button {
-      cursor: pointer; border: none; border-radius: 8px; padding: 9px 15px; font-weight: 600; font-size: 0.86rem;
+      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 0.84rem;
       background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; transition: opacity 0.15s;
     }
     button:hover { opacity: 0.92; }
@@ -47,41 +54,52 @@
     .btn-ghost { background: transparent; border: 1px solid var(--border); color: #cbd5e1; }
     .btn-ghost:hover { border-color: var(--accent); color: #fff; }
     .btn-green { background: #16a34a; }
+    .btn-amber { background: #d97706; }
+    .btn-blue { background: #0284c7; }
     .demo-btn {
       width: 100%; text-align: left; background: var(--card-2); border: 1px solid var(--border);
       padding: 10px 12px; border-radius: 9px; margin-bottom: 8px; color: var(--text);
     }
     .demo-btn:hover { border-color: var(--accent); background: rgba(20, 184, 166, 0.08); }
-    .demo-title { font-weight: 700; font-size: 0.86rem; color: #f8fafc; }
-    .demo-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; font-weight: 400; }
+    .demo-title { font-weight: 700; font-size: 0.85rem; color: #f8fafc; }
+    .demo-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; font-weight: 400; }
     .verdict { border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; border: 1.5px solid; }
     .verdict.RED { background: rgba(239,68,68,0.12); border-color: var(--red); }
     .verdict.AMBER { background: rgba(245,158,11,0.12); border-color: var(--amber); }
     .verdict.GREEN { background: rgba(34,197,94,0.12); border-color: var(--green); }
-    .verdict-title { font-size: 1.08rem; font-weight: 800; }
+    .verdict-title { font-size: 1.06rem; font-weight: 800; }
     .verdict.RED .verdict-title { color: #fca5a5; }
     .verdict.AMBER .verdict-title { color: #fcd34d; }
     .verdict.GREEN .verdict-title { color: #86efac; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .esig-banner { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); font-size: 0.8rem; color: #bbf7d0; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .kpi { background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
-    .kpi .k-lbl { font-size: 0.74rem; color: var(--muted); }
-    .kpi .k-val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .kpi .k-lbl { font-size: 0.72rem; color: var(--muted); }
+    .kpi .k-val { font-size: 1.22rem; font-weight: 800; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
     th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.4px; background: var(--card-2); }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; }
-    .badge.PASS { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
-    .badge.OOS { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
-    .badge.OOT { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.4px; background: var(--card-2); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+    .badge.PASS, .badge.PREFERRED { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.OOS, .badge.HIGH { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+    .badge.OOT, .badge.WATCHLIST { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
     .badge.MISSING, .badge.REVIEW { background: rgba(148,163,184,0.16); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.4); }
-    .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.82rem; }
-    .meta-bar strong { color: var(--muted); display: block; font-size: 0.72rem; }
-    pre.email-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; font-size: 0.82rem; color: #e2e8f0; margin: 8px 0 0; }
-    .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+    .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.81rem; }
+    .meta-bar strong { color: var(--muted); display: block; font-size: 0.71rem; }
+    pre.code-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; font-size: 0.8rem; color: #e2e8f0; margin: 8px 0 0; max-height: 360px; overflow: auto; }
+    .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-top: 10px; }
     .trend-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .status-msg { font-size: 0.84rem; color: var(--blue); margin-top: 8px; min-height: 20px; }
+    .status-msg { font-size: 0.83rem; color: var(--blue); margin-top: 8px; min-height: 20px; }
     .err { color: #fca5a5; }
-    .spec-drawer { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .drawer { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .decl-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .decl-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--card-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 0.78rem; color: #cbd5e1; cursor: pointer; }
+    .score-bar-bg { width: 92px; height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .score-bar-fill { height: 100%; border-radius: 999px; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.78); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto; }
+    .modal-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: #f8fafc; }
   </style>
 </head>
 <body>
@@ -90,141 +108,288 @@
       <div class="brand">
         <div class="logo">SG</div>
         <div>
-          <h1>SpecGuard AI — Supplier CoA QA Workbench</h1>
-          <div class="sub">Automated Supplier CoA Extraction &middot; Internal Master Spec OOS/OOT Verification &middot; ALCOA+ Release Sheets</div>
+          <h1>SpecGuard AI — Pharma &amp; Chemical IQC Platform</h1>
+          <div class="sub">Smart Unit/Pharmacopeia Normalization &middot; Multi-Doc IQC Bundle &middot; Predictive Supplier Scorecards &middot; 21 CFR Part 11 &amp; SAP QM</div>
         </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <span class="pill">GxP / ALCOA+ Audit Ready</span>
+        <span class="pill">21 CFR Part 11 / ALCOA+ Ready</span>
+        <a href="/supplier" target="_blank" class="pill pill-link">🚚 Supplier Pre-Shipment Portal &rarr;</a>
       </div>
     </div>
 
-    <div class="grid-2">
-      <!-- LEFT: UPLOAD & MASTER SPEC -->
-      <div class="card">
-        <h2>
-          <span>1. Upload Incoming Supplier CoA (PDF / Image)</span>
-          <button class="btn-ghost" onclick="toggleSpecEditor()" style="padding:4px 10px; font-size:0.76rem;">⚙️ Edit Internal Master Spec</button>
-        </h2>
-        <div class="row">
-          <div class="col">
-            <label for="specSelect">Internal Master Specification (Plant Spec)</label>
-            <select id="specSelect" onchange="renderSpecEditor()"></select>
-          </div>
-          <div class="col" style="max-width:190px;">
-            <label for="reviewerInput">QA Reviewer Name</label>
-            <input id="reviewerInput" type="text" value="Sumit Saxena (QA)" />
-          </div>
-        </div>
-        <div class="row" style="margin-top:10px;">
-          <div class="col">
-            <label for="coaFile">Supplier CoA File (PDF, PNG, JPG — Any Vendor Format)</label>
-            <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
-          </div>
-          <div>
-            <button id="verifyBtn" onclick="verifyUploadedCoA()">🔍 Extract &amp; Verify CoA</button>
-          </div>
-        </div>
-        <div id="statusMsg" class="status-msg"></div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('workbench', this)">🧪 Incoming IQC Workbench</button>
+      <button class="tab-btn" onclick="switchTab('scorecards', this)">📊 Supplier Scorecards (Predictive QA)</button>
+      <button class="tab-btn" onclick="switchTab('audit', this)">🔒 ALCOA+ / 21 CFR Part 11 Audit Trail</button>
+    </div>
 
-        <!-- LIVE EDITABLE MASTER SPEC DRAWER -->
-        <div id="specDrawer" class="spec-drawer">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="font-size:0.84rem; color:#5eead4;">Internal Master Spec Thresholds (Live Editable)</strong>
-            <button class="btn-green" onclick="saveCurrentSpec()" style="padding:5px 12px; font-size:0.78rem;">💾 Save Spec Thresholds</button>
+    <!-- TAB 1: INCOMING IQC WORKBENCH -->
+    <div id="tab-workbench" class="tab-pane active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>1. Incoming CoA &amp; Multi-Doc IQC Verification</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-ghost" onclick="toggleDrawer('iqcDrawer')" style="padding:4px 10px; font-size:0.75rem;">📦 PO / SDS / Declarations</button>
+              <button class="btn-ghost" onclick="toggleDrawer('specDrawer')" style="padding:4px 10px; font-size:0.75rem;">⚙️ Edit Master Spec</button>
+            </div>
+          </h2>
+          <div class="row">
+            <div class="col">
+              <label for="specSelect">Internal Master Specification (Plant Spec)</label>
+              <select id="specSelect" onchange="renderSpecEditor()"></select>
+            </div>
+            <div class="col" style="max-width:190px;">
+              <label for="reviewerInput">QA Reviewer Name</label>
+              <input id="reviewerInput" type="text" value="Sumit Saxena (QA)" />
+            </div>
           </div>
+          <div class="row" style="margin-top:10px;">
+            <div class="col">
+              <label for="coaFile">Supplier CoA File (PDF, PNG, JPG — Any Vendor Format)</label>
+              <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
+            </div>
+            <div>
+              <button id="verifyBtn" onclick="verifyUploadedCoA()">🔍 Extract &amp; Verify IQC</button>
+            </div>
+          </div>
+          <div id="statusMsg" class="status-msg"></div>
+
+          <!-- MULTI-DOC IQC BUNDLE DRAWER -->
+          <div id="iqcDrawer" class="drawer">
+            <div style="font-size:0.82rem; font-weight:700; color:#7dd3fc; margin-bottom:8px;">Optional Multi-Document IQC Bundle (PO, Packing List, SDS &amp; Regulatory Declarations)</div>
+            <div class="row">
+              <div class="col"><label>PO Number</label><input id="iqcPoNo" type="text" placeholder="e.g. PO-2026-4418" /></div>
+              <div class="col"><label>Packing List Batch No.</label><input id="iqcBatch" type="text" placeholder="Matches CoA batch" /></div>
+              <div class="col" style="max-width:115px;"><label>PO Qty (kg)</label><input id="iqcPoQty" type="number" step="any" placeholder="500" /></div>
+              <div class="col" style="max-width:115px;"><label>Recv Qty (kg)</label><input id="iqcRecvQty" type="number" step="any" placeholder="500" /></div>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <div class="col"><label>SDS Storage Temp</label><input id="iqcSdsTemp" type="text" placeholder="e.g. 15°C – 25°C Dry Store" /></div>
+              <div class="col"><label>SDS Hazard / GHS Codes</label><input id="iqcSdsHaz" type="text" placeholder="e.g. GHS07 Irritant / Non-Hazardous" /></div>
+            </div>
+            <div style="margin-top:8px;">
+              <label>Attached Regulatory Declarations (checked against Master Spec requirements)</label>
+              <div class="decl-grid" id="declCheckboxes">
+                <label class="decl-chip"><input type="checkbox" value="BSE/TSE-Free" checked /> BSE/TSE-Free</label>
+                <label class="decl-chip"><input type="checkbox" value="Nitrosamine Risk Assessment" checked /> Nitrosamine</label>
+                <label class="decl-chip"><input type="checkbox" value="Elemental Impurities (ICH Q3D)" checked /> ICH Q3D</label>
+                <label class="decl-chip"><input type="checkbox" value="Halal / Kosher" /> Halal / Kosher</label>
+                <label class="decl-chip"><input type="checkbox" value="Allergen-Free" /> Allergen-Free</label>
+                <label class="decl-chip"><input type="checkbox" value="SDS / GHS Flammable (H225)" /> GHS Flammable</label>
+                <label class="decl-chip"><input type="checkbox" value="Residual Solvents (ICH Q3C)" /> ICH Q3C</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIVE EDITABLE MASTER SPEC DRAWER -->
+          <div id="specDrawer" class="drawer">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong style="font-size:0.83rem; color:#5eead4;">Internal Master Spec Thresholds (Live Editable)</strong>
+              <button class="btn-green" onclick="saveCurrentSpec()" style="padding:5px 12px; font-size:0.77rem;">💾 Save Spec Thresholds</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Parameter</th><th>Min</th><th>Max</th><th>Unit</th></tr></thead>
+                <tbody id="specParamsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Instant Live Pharma / Chemical Demo Cases</h2>
+          <div style="font-size:0.77rem; color:var(--muted); margin-bottom:10px;">
+            Test all 5 enterprise capabilities in 1 click — Vendor Spec Traps, %&harr;ppm Unit Conversion, Shelf-Life Gate, Missing Declarations, and OOT Drift:
+          </div>
+          <div id="demoButtonsWrap">Loading demos...</div>
+        </div>
+      </div>
+
+      <!-- VERIFICATION RESULTS -->
+      <div id="resultsSection" style="display:none;">
+        <div id="verdictBanner" class="verdict">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <div id="verdictTitle" class="verdict-title"></div>
+              <div id="verdictSummary" style="font-size:0.86rem; margin-top:4px; color:#e2e8f0;"></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-amber" onclick="openESignModal()">✍️ 21 CFR Part 11 E-Sign</button>
+              <button class="btn-blue" onclick="openErpModal()">🔌 SAP QM / LIMS JSON</button>
+              <button class="btn-green" onclick="printQaSheet()">🖨️ Print QA Sheet (PDF)</button>
+              <button class="btn-ghost" onclick="exportCsv()">⬇️ CSV</button>
+            </div>
+          </div>
+          <div id="esigReceiptBanner" class="esig-banner" style="display:none;"></div>
+        </div>
+
+        <div id="coaMetaBar" class="meta-bar"></div>
+        <div class="kpis" id="kpiWrap"></div>
+
+        <!-- MULTI-DOC IQC BUNDLE TABLE -->
+        <div id="iqcBundleCard" class="card" style="display:none;">
+          <h2>
+            <span>Multi-Document IQC Bundle Verification (Pharmacopeia &middot; Shelf-Life &middot; PO &middot; SDS &middot; Declarations)</span>
+          </h2>
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>Parameter</th><th>Min</th><th>Max</th><th>Unit</th></tr>
+                <tr><th>Category</th><th>IQC Policy Check</th><th>Buyer Requirement</th><th>Shipment Observed</th><th>Status</th><th>Audit Diagnostic</th></tr>
               </thead>
-              <tbody id="specParamsBody"></tbody>
+              <tbody id="iqcChecksBody"></tbody>
             </table>
           </div>
         </div>
-      </div>
 
-      <!-- RIGHT: 1-CLICK LIVE DEMO SCENARIOS -->
-      <div class="card">
-        <h2>2. Instant Live Pharma / Chemical Demo Cases</h2>
-        <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
-          Click any realistic plant scenario below to see OOS Vendor-Spec Traps, Unit Normalization, and OOT Drift Detection in 1 second:
+        <!-- PARAMETER VERIFICATION TABLE -->
+        <div class="card">
+          <h2>
+            <span>CoA Parameter Verification (Smart Unit Conversion &amp; Internal Spec)</span>
+            <span id="auditBadge" style="font-size:0.75rem; color:var(--muted); font-weight:500;"></span>
+          </h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Internal Master Spec</th>
+                  <th>Vendor Spec</th>
+                  <th>CoA Result</th>
+                  <th>Vendor Claim</th>
+                  <th>Verdict</th>
+                  <th>Diagnostic / Audit Note</th>
+                </tr>
+              </thead>
+              <tbody id="findingsBody"></tbody>
+            </table>
+          </div>
         </div>
-        <div id="demoButtonsWrap">Loading demos...</div>
+
+        <div id="trendSection" class="card" style="display:none;">
+          <h2>Historical Supplier Batch Trend (Predictive Out-of-Trend Early Warning)</h2>
+          <div id="trendGrid" class="trend-grid"></div>
+        </div>
+
+        <div id="rejectionCard" class="card" style="display:none; border-color:var(--red);">
+          <h2>
+            <span style="color:#fca5a5;">Auto-Drafted Supplier Quarantine / Non-Conformance Notice</span>
+            <button class="btn-ghost" onclick="copyRejectionEmail()" style="padding:5px 12px; font-size:0.77rem;">📋 Copy Notice</button>
+          </h2>
+          <pre id="rejectionEmailPre" class="code-box"></pre>
+        </div>
       </div>
     </div>
 
-    <!-- VERIFICATION RESULTS -->
-    <div id="resultsSection" style="display:none;">
-      <div id="verdictBanner" class="verdict">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div>
-            <div id="verdictTitle" class="verdict-title"></div>
-            <div id="verdictSummary" style="font-size:0.88rem; margin-top:4px; color:#e2e8f0;"></div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-green" onclick="printQaSheet()">🖨️ Print Audit-Ready QA Sheet (PDF)</button>
-            <button class="btn-ghost" onclick="exportCsv()">⬇️ Export CSV / LIMS</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="coaMetaBar" class="meta-bar"></div>
-
-      <div class="kpis" id="kpiWrap"></div>
-
+    <!-- TAB 2: SUPPLIER SCORECARDS -->
+    <div id="tab-scorecards" class="tab-pane">
       <div class="card">
         <h2>
-          <span>Parameter-by-Parameter Verification (Your Internal Spec vs. Supplier CoA)</span>
-          <span id="auditBadge" style="font-size:0.76rem; color:var(--muted); font-weight:500;"></span>
+          <span>Quarterly Supplier Quality Scorecards &amp; Risk Ranking (Predictive QA)</span>
+          <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh Scorecards</button>
+        </h2>
+        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+          Automatically computed from every verified incoming CoA and Supplier Portal pre-check. Suppliers with rising OOT drift or OOS failures drop to Watchlist / High Risk automatically.
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Materials Supplied</th>
+                <th>Batches</th>
+                <th>Pass Rate</th>
+                <th>OOS Failures</th>
+                <th>OOT Drift Alerts</th>
+                <th>Quality Score (0–100)</th>
+                <th>Risk Tier</th>
+                <th>Last Checked</th>
+              </tr>
+            </thead>
+            <tbody id="scorecardsBody"><tr><td colspan="9" style="color:var(--muted);">Loading scorecards...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ALCOA+ AUDIT TRAIL -->
+    <div id="tab-audit" class="tab-pane">
+      <div class="card">
+        <h2>
+          <span>ALCOA+ Immutable Audit Trail &amp; 21 CFR Part 11 Electronic Signatures</span>
+          <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh</button>
         </h2>
         <div style="overflow-x:auto;">
           <table>
             <thead>
               <tr>
-                <th>Parameter</th>
-                <th>Internal Master Spec</th>
-                <th>Vendor Spec</th>
-                <th>CoA Result</th>
-                <th>Vendor Claim</th>
-                <th>SpecGuard Verdict</th>
-                <th>Diagnostic / Audit Note</th>
+                <th>Audit ID</th>
+                <th>Timestamp (IST)</th>
+                <th>Material / Batch</th>
+                <th>Supplier</th>
+                <th>Doc SHA-256</th>
+                <th>Verdict</th>
+                <th>21 CFR Part 11 E-Sign</th>
               </tr>
             </thead>
-            <tbody id="findingsBody"></tbody>
+            <tbody id="auditBody"><tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr></tbody>
           </table>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- OOT TREND CHARTS -->
-      <div id="trendSection" class="card" style="display:none;">
-        <h2>Historical Supplier Batch Trend (Out-of-Trend Early Warning)</h2>
-        <div id="trendGrid" class="trend-grid"></div>
+  <!-- 21 CFR PART 11 E-SIGN MODAL -->
+  <div id="esignModal" class="modal-bg">
+    <div class="modal-box">
+      <h3>✍️ 21 CFR Part 11 Electronic Signature Attestation</h3>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+        Applies an immutable SHA-256 electronic signature to Audit Record <code id="esignAuditIdDisplay">—</code> in the append-only ALCOA+ audit trail.
       </div>
-
-      <!-- AUTO-DRAFTED SUPPLIER REJECTION / CAPA NOTICE -->
-      <div id="rejectionCard" class="card" style="display:none; border-color:var(--red);">
-        <h2>
-          <span style="color:#fca5a5;">Auto-Drafted Supplier Quarantine / Non-Conformance Notice</span>
-          <button class="btn-ghost" onclick="copyRejectionEmail()" style="padding:5px 12px; font-size:0.78rem;">📋 Copy Notice</button>
-        </h2>
-        <pre id="rejectionEmailPre" class="email-box"></pre>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col"><label>Authorized Signer Name</label><input id="esignName" type="text" value="Sumit Saxena" /></div>
+        <div class="col">
+          <label>Role (RBAC)</label>
+          <select id="esignRole">
+            <option>QA Head / Authorized Signatory</option>
+            <option>QA Reviewer / Chemist</option>
+            <option>Qualified Person (QP)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Meaning of Signature</label>
+        <select id="esignMeaning">
+          <option>QA Release Approval — Cleared for Unrestricted Stock</option>
+          <option>QA Quarantine Hold Confirmed — Do Not Release</option>
+          <option>Conditional QA Review — CAPA Requested from Vendor</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div class="col"><label>QA PIN / Password (min 4 chars)</label><input id="esignPin" type="password" placeholder="Enter PIN to attest" /></div>
+        <div class="col"><label>Optional QA Comment</label><input id="esignComment" type="text" placeholder="e.g. Verified against original COA" /></div>
+      </div>
+      <div id="esignErr" class="status-msg err"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button class="btn-ghost" onclick="closeModal('esignModal')">Cancel</button>
+        <button class="btn-green" onclick="submitESign()">🔒 Sign &amp; Lock Record</button>
       </div>
     </div>
+  </div>
 
-    <!-- IMMUTABLE ALCOA+ AUDIT LOG -->
-    <div class="card">
-      <h2>
-        <span>ALCOA+ Timestamped QA Audit Trail (Recent Checks)</span>
-        <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">↻ Refresh</button>
-      </h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr><th>Audit ID</th><th>Timestamp (IST)</th><th>Material / Batch</th><th>Supplier</th><th>Doc SHA-256</th><th>Reviewer</th><th>Verdict</th></tr>
-          </thead>
-          <tbody id="auditBody"><tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr></tbody>
-        </table>
+  <!-- SAP QM / LIMS EXPORT MODAL -->
+  <div id="erpModal" class="modal-bg">
+    <div class="modal-box" style="max-width:660px;">
+      <h3>🔌 SAP QM (QA11 / QAVE) &amp; LIMS Release Payload</h3>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+        Integration-ready JSON payload for SAP QM Usage Decision, Oracle Fusion, Veeva Vault, or LabWare LIMS webhook ingestion.
+      </div>
+      <pre id="erpJsonPre" class="code-box"></pre>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button class="btn-ghost" onclick="closeModal('erpModal')">Close</button>
+        <button class="btn-ghost" onclick="copyErpJson()">📋 Copy JSON</button>
+        <button class="btn-blue" onclick="downloadErpJson()">⬇️ Download .json</button>
       </div>
     </div>
   </div>
@@ -232,15 +397,35 @@
   <script>
     let allSpecs = [];
     let lastPayload = null;
+    let pendingESignAuditId = null;
 
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      if (btn) btn.classList.add("active");
+      if (name === "scorecards") loadScorecards();
+      if (name === "audit") loadAuditLog();
+    }
+
+    function toggleDrawer(id) {
+      const el = document.getElementById(id);
+      el.style.display = el.style.display === "block" ? "none" : "block";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
     }
 
     async function init() {
       await loadSpecs();
       await loadDemos();
       await loadAuditLog();
+      await loadScorecards();
     }
 
     async function loadSpecs() {
@@ -253,11 +438,6 @@
       renderSpecEditor();
     }
 
-    function toggleSpecEditor() {
-      const el = document.getElementById("specDrawer");
-      el.style.display = el.style.display === "block" ? "none" : "block";
-    }
-
     function renderSpecEditor() {
       const sid = document.getElementById("specSelect").value;
       const spec = allSpecs.find(s => s.spec_id === sid);
@@ -266,9 +446,9 @@
       tbody.innerHTML = (spec.params || []).map((p, idx) => `
         <tr data-idx="${idx}">
           <td><strong>${esc(p.label)}</strong></td>
-          <td style="width:95px;"><input type="number" step="any" class="sp-min" value="${p.min_val ?? ""}" placeholder="—" /></td>
-          <td style="width:95px;"><input type="number" step="any" class="sp-max" value="${p.max_val ?? ""}" placeholder="—" /></td>
-          <td style="width:85px;"><input type="text" class="sp-unit" value="${esc(p.unit || "")}" /></td>
+          <td style="width:92px;"><input type="number" step="any" class="sp-min" value="${p.min_val ?? ""}" placeholder="—" /></td>
+          <td style="width:92px;"><input type="number" step="any" class="sp-max" value="${p.max_val ?? ""}" placeholder="—" /></td>
+          <td style="width:82px;"><input type="text" class="sp-unit" value="${esc(p.unit || "")}" /></td>
         </tr>
       `).join("");
     }
@@ -307,11 +487,32 @@
       `).join("");
     }
 
+    function collectIqcBundle() {
+      const poNo = document.getElementById("iqcPoNo").value.trim();
+      const batch = document.getElementById("iqcBatch").value.trim();
+      const poQty = document.getElementById("iqcPoQty").value.trim();
+      const recvQty = document.getElementById("iqcRecvQty").value.trim();
+      const sdsTemp = document.getElementById("iqcSdsTemp").value.trim();
+      const sdsHaz = document.getElementById("iqcSdsHaz").value.trim();
+      const decls = Array.from(document.querySelectorAll("#declCheckboxes input:checked")).map(i => i.value);
+      const bundle = {};
+      if (poNo) bundle.po_number = poNo;
+      if (batch) bundle.packing_list_batch = batch;
+      if (poQty !== "") bundle.po_qty_kg = parseFloat(poQty);
+      if (recvQty !== "") bundle.received_qty_kg = parseFloat(recvQty);
+      if (sdsTemp) bundle.sds_storage_temp = sdsTemp;
+      if (sdsHaz) bundle.sds_hazard_codes = sdsHaz;
+      if (document.getElementById("iqcDrawer").style.display === "block" || poNo || sdsTemp) {
+        bundle.provided_declarations = decls;
+      }
+      return Object.keys(bundle).length ? bundle : null;
+    }
+
     async function runDemo(demoId, specId) {
       document.getElementById("specSelect").value = specId;
       renderSpecEditor();
       const st = document.getElementById("statusMsg");
-      st.textContent = "Running deterministic Master Spec + OOT verification...";
+      st.textContent = "Running deterministic Master Spec + Multi-Doc IQC + OOT verification...";
       try {
         const rev = encodeURIComponent(document.getElementById("reviewerInput").value.trim() || "QA Reviewer");
         const res = await fetch(`/v1/verify-demo/${encodeURIComponent(demoId)}?spec_id=${encodeURIComponent(specId)}&reviewer_name=${rev}`, { method: "POST" });
@@ -320,6 +521,7 @@
         st.textContent = "";
         renderResults(data);
         loadAuditLog();
+        loadScorecards();
       } catch (e) {
         st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
       }
@@ -335,7 +537,7 @@
       }
       const f = fileInput.files[0];
       btn.disabled = true;
-      st.textContent = `Extracting parameters from ${f.name} via Vision AI and checking internal Master Spec...`;
+      st.textContent = `Extracting parameters from ${f.name} and running Multi-Doc IQC verification...`;
       try {
         const b64 = await new Promise((resolve, reject) => {
           const r = new FileReader();
@@ -351,15 +553,17 @@
             file_base64: b64,
             filename: f.name,
             reviewer_name: document.getElementById("reviewerInput").value.trim() || "QA Reviewer",
+            iqc_bundle: collectIqcBundle(),
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
         st.innerHTML = data.cached
-          ? "<span style='color:#86efac;'>⚡ Instant cache hit (₹0 AI cost) — verified against current Master Spec.</span>"
+          ? "<span style='color:#86efac;'>⚡ Instant cache hit — verified against current Master Spec &amp; IQC rules.</span>"
           : "<span style='color:#86efac;'>✅ Supplier CoA extracted &amp; verified against internal Master Spec.</span>";
         renderResults(data);
         loadAuditLog();
+        loadScorecards();
       } catch (e) {
         st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
       } finally {
@@ -380,26 +584,53 @@
       document.getElementById("verdictTitle").textContent = rep.verdict;
       document.getElementById("verdictSummary").textContent = rep.summary;
 
+      const esigEl = document.getElementById("esigReceiptBanner");
+      if (aud.e_signature && aud.e_signature.signature_hash) {
+        const es = aud.e_signature;
+        esigEl.style.display = "block";
+        esigEl.innerHTML = `🔒 <strong>21 CFR Part 11 Electronically Signed</strong> by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>`;
+      } else {
+        esigEl.style.display = "none";
+      }
+
       document.getElementById("coaMetaBar").innerHTML = `
         <div><strong>Material</strong>${esc(coa.material_name || spec.material_name || "—")}</div>
         <div><strong>Supplier</strong>${esc(coa.supplier_name || "—")}</div>
         <div><strong>Batch No.</strong>${esc(coa.batch_no || "—")}</div>
+        <div><strong>Pharmacopeia</strong>${esc(coa.pharmacopeia_grade || "—")}</div>
         <div><strong>Mfg / Exp Date</strong>${esc(coa.mfg_date || "—")} &rarr; ${esc(coa.exp_date || "—")}</div>
-        <div><strong>Internal Spec</strong>${esc(spec.spec_code || "—")}</div>
         <div><strong>SHA-256 Hash</strong><code>${esc(data.doc_sha256 || "—")}</code></div>
       `;
 
       const c = rep.counts || {};
       document.getElementById("kpiWrap").innerHTML = `
-        <div class="kpi"><div class="k-lbl">Total Parameters</div><div class="k-val">${c.total || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">CoA Parameters</div><div class="k-val">${c.total || 0}</div></div>
         <div class="kpi"><div class="k-lbl">Passed</div><div class="k-val" style="color:#86efac;">${c.pass || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">OOS Failures</div><div class="k-val" style="color:${c.oos ? "#fca5a5" : "#86efac"};">${c.oos || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">Total OOS Failures</div><div class="k-val" style="color:${c.oos ? "#fca5a5" : "#86efac"};">${c.oos || 0}</div></div>
         <div class="kpi"><div class="k-lbl">Vendor Spec Traps</div><div class="k-val" style="color:${c.vendor_traps ? "#fca5a5" : "#94a3b8"};">${c.vendor_traps || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">OOT Drift Alerts</div><div class="k-val" style="color:${c.oot ? "#fcd34d" : "#94a3b8"};">${c.oot || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">OOT / IQC Alerts</div><div class="k-val" style="color:${c.oot ? "#fcd34d" : "#94a3b8"};">${c.oot || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">IQC Bundle Checks</div><div class="k-val" style="color:#7dd3fc;">${c.iqc_checks || 0}</div></div>
       `;
 
-      document.getElementById("auditBadge").textContent = `Audit ID: ${aud.audit_id || "—"} · ${aud.timestamp_ist || ""}`;
+      const iqcCard = document.getElementById("iqcBundleCard");
+      const iqcChecks = rep.iqc_checks || [];
+      if (iqcChecks.length) {
+        iqcCard.style.display = "block";
+        document.getElementById("iqcChecksBody").innerHTML = iqcChecks.map(ck => `
+          <tr>
+            <td><strong>${esc(ck.category)}</strong></td>
+            <td>${esc(ck.check)}</td>
+            <td style="color:var(--muted);">${esc(ck.expected)}</td>
+            <td><strong>${esc(ck.observed)}</strong></td>
+            <td><span class="badge ${esc(ck.status)}">${esc(ck.status)}</span></td>
+            <td style="font-size:0.79rem; color:${ck.status === "OOS" ? "#fca5a5" : (ck.status === "OOT" ? "#fcd34d" : "#cbd5e1")};">${esc(ck.note)}</td>
+          </tr>
+        `).join("");
+      } else {
+        iqcCard.style.display = "none";
+      }
 
+      document.getElementById("auditBadge").textContent = `Audit ID: ${aud.audit_id || "—"} · ${aud.timestamp_ist || ""}`;
       document.getElementById("findingsBody").innerHTML = (rep.findings || []).map(f => `
         <tr>
           <td><strong>${esc(f.parameter)}</strong></td>
@@ -408,11 +639,10 @@
           <td><strong>${esc(f.coa_result)}</strong></td>
           <td>${esc(f.vendor_claim)}</td>
           <td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td>
-          <td style="font-size:0.8rem; color:${f.status === "OOS" ? "#fca5a5" : (f.status === "OOT" ? "#fcd34d" : "#cbd5e1")};">${esc(f.reason)}</td>
+          <td style="font-size:0.79rem; color:${f.status === "OOS" ? "#fca5a5" : (f.status === "OOT" ? "#fcd34d" : "#cbd5e1")};">${esc(f.reason)}</td>
         </tr>
       `).join("");
 
-      // Render OOT Trend Charts for any finding with >= 3 historical points
       const trendable = (rep.findings || []).filter(f => (f.trend_points || []).length >= 3 && (f.status === "OOT" || f.status === "OOS" || f.key === "lod" || f.key === "total_impurities"));
       const trendSec = document.getElementById("trendSection");
       if (trendable.length) {
@@ -437,11 +667,10 @@
       const vals = pts.map(p => p.value);
       const maxLim = sp.max_val != null ? Number(sp.max_val) : null;
       const yMax = Math.max(...vals, maxLim || 0) * 1.15 || 1;
-      const yMin = 0;
       const W = 320, H = 135, padL = 34, padR = 14, padT = 14, padB = 26;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const xPos = i => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
-      const yPos = v => padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+      const yPos = v => padT + plotH - (v / yMax) * plotH;
 
       const poly = pts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p.value).toFixed(1)}`).join(" ");
       const limitLine = maxLim != null
@@ -461,7 +690,7 @@
       return `
         <div class="trend-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.84rem;">${esc(finding.parameter)} (${esc(finding.unit)})</strong>
+            <strong style="font-size:0.83rem;">${esc(finding.parameter)} (${esc(finding.unit)})</strong>
             <span class="badge ${esc(finding.status)}">${esc(finding.status)}</span>
           </div>
           <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
@@ -474,10 +703,70 @@
       `;
     }
 
+    function openESignModal(auditIdOverride) {
+      pendingESignAuditId = auditIdOverride || (lastPayload && lastPayload.audit && lastPayload.audit.audit_id);
+      if (!pendingESignAuditId) return;
+      document.getElementById("esignAuditIdDisplay").textContent = pendingESignAuditId;
+      document.getElementById("esignName").value = document.getElementById("reviewerInput").value.trim() || "QA Head";
+      document.getElementById("esignPin").value = "";
+      document.getElementById("esignErr").textContent = "";
+      document.getElementById("esignModal").classList.add("open");
+    }
+
+    async function submitESign() {
+      const errEl = document.getElementById("esignErr");
+      errEl.textContent = "";
+      try {
+        const res = await fetch(`/v1/audit/${encodeURIComponent(pendingESignAuditId)}/esign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            signer_name: document.getElementById("esignName").value.trim(),
+            signer_role: document.getElementById("esignRole").value,
+            meaning: document.getElementById("esignMeaning").value,
+            pin_confirm: document.getElementById("esignPin").value,
+            comment: document.getElementById("esignComment").value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Sign-off failed");
+        if (lastPayload && lastPayload.audit && lastPayload.audit.audit_id === pendingESignAuditId) {
+          lastPayload.audit.e_signature = data.e_signature;
+          if (lastPayload.erp_payload && lastPayload.erp_payload.alcoa_compliance) {
+            lastPayload.erp_payload.alcoa_compliance.electronic_signature = data.e_signature;
+          }
+          renderResults(lastPayload);
+        }
+        closeModal("esignModal");
+        loadAuditLog();
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    }
+
+    function openErpModal() {
+      if (!lastPayload || !lastPayload.erp_payload) return;
+      document.getElementById("erpJsonPre").textContent = JSON.stringify(lastPayload.erp_payload, null, 2);
+      document.getElementById("erpModal").classList.add("open");
+    }
+
+    function copyErpJson() {
+      navigator.clipboard.writeText(document.getElementById("erpJsonPre").textContent);
+      document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>📋 SAP QM / LIMS JSON payload copied to clipboard.</span>";
+    }
+
+    function downloadErpJson() {
+      if (!lastPayload || !lastPayload.erp_payload) return;
+      const blob = new Blob([JSON.stringify(lastPayload.erp_payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `SAP_QAVE_${(lastPayload.coa.batch_no || "Batch").replace(/[^a-zA-Z0-9_-]/g, "_")}.json`;
+      a.click();
+    }
+
     function copyRejectionEmail() {
-      const txt = document.getElementById("rejectionEmailPre").textContent;
-      navigator.clipboard.writeText(txt);
-      document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>📋 Supplier Quarantine / Non-Conformance Notice copied to clipboard.</span>";
+      navigator.clipboard.writeText(document.getElementById("rejectionEmailPre").textContent);
+      document.getElementById("statusMsg").innerHTML = "<span style='color:#86efac;'>📋 Supplier Quarantine / CAPA Notice copied to clipboard.</span>";
     }
 
     function exportCsv() {
@@ -498,6 +787,21 @@
       if (!lastPayload) return;
       const { coa, spec, report, audit, doc_sha256 } = lastPayload;
       const isPass = report.verdict_code === "GREEN";
+      const iqcHtml = (report.iqc_checks || []).length ? `
+        <h3 style="margin:10px 0 6px; font-size:12.5px;">Multi-Document IQC Bundle Verification</h3>
+        <table>
+          <thead><tr><th>Category</th><th>Check</th><th>Requirement</th><th>Observed</th><th>Status</th></tr></thead>
+          <tbody>${(report.iqc_checks || []).map(ck => `
+            <tr>
+              <td><strong>${esc(ck.category)}</strong></td>
+              <td>${esc(ck.check)}</td>
+              <td>${esc(ck.expected)}</td>
+              <td>${esc(ck.observed)}</td>
+              <td style="font-weight:700; color:${ck.status === "OOS" ? "#b91c1c" : (ck.status === "OOT" ? "#b45309" : "#15803d")};">${esc(ck.status)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : "";
+
       const rowsHtml = (report.findings || []).map(f => `
         <tr>
           <td><strong>${esc(f.parameter)}</strong></td>
@@ -506,27 +810,33 @@
           <td><strong>${esc(f.coa_result)}</strong></td>
           <td style="text-align:center; font-weight:700; color:${f.status === "OOS" ? "#b91c1c" : (f.status === "OOT" ? "#b45309" : "#15803d")};">${esc(f.status)}</td>
           <td style="font-size:11px;">${esc(f.reason)}</td>
-        </tr>
-      `).join("");
+        </tr>`).join("");
+
+      const es = audit.e_signature;
+      const esigHtml = es && es.signature_hash
+        ? `<div style="border:1.5px solid #15803d; background:#f0fdf4; padding:8px 10px; margin-top:10px; font-size:11px; color:#166534;">
+             <strong>21 CFR Part 11 Electronic Signature Verified:</strong> Signed by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>
+           </div>`
+        : "";
 
       const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QA ${isPass ? "Release" : "Quarantine"} Sheet — ${esc(coa.batch_no)}</title>
       <style>
         @page { size: A4 portrait; margin: 12mm; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 12px; }
-        .hdr { border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; display:flex; justify-content:space-between; align-items:flex-end; }
-        .verdict { padding: 10px 12px; border: 2px solid ${isPass ? "#15803d" : "#b91c1c"}; background: ${isPass ? "#f0fdf4" : "#fef2f2"}; color: ${isPass ? "#166534" : "#991b1b"}; font-weight: 700; margin-bottom: 12px; border-radius: 6px; }
-        .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 1px solid #475569; padding: 8px 10px; background: #f8fafc; margin-bottom: 12px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-        th, td { border: 1px solid #334155; padding: 6px 7px; text-align: left; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 11.5px; }
+        .hdr { border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; display:flex; justify-content:space-between; align-items:flex-end; }
+        .verdict { padding: 9px 12px; border: 2px solid ${isPass ? "#15803d" : "#b91c1c"}; background: ${isPass ? "#f0fdf4" : "#fef2f2"}; color: ${isPass ? "#166534" : "#991b1b"}; font-weight: 700; margin-bottom: 10px; border-radius: 6px; }
+        .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; border: 1px solid #475569; padding: 8px 10px; background: #f8fafc; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+        th, td { border: 1px solid #334155; padding: 5px 7px; text-align: left; }
         th { background: #e2e8f0; }
-        .sig { display: flex; justify-content: space-between; margin-top: 26px; gap: 20px; }
-        .sig-box { flex: 1; border-top: 1px solid #0f172a; padding-top: 6px; text-align: center; font-size: 11.5px; }
+        .sig { display: flex; justify-content: space-between; margin-top: 22px; gap: 20px; }
+        .sig-box { flex: 1; border-top: 1px solid #0f172a; padding-top: 6px; text-align: center; font-size: 11px; }
         @media print { .no-print { display: none; } }
       </style></head><body>
         <div class="no-print" style="text-align:right; margin-bottom:8px;"><button onclick="window.print()" style="padding:7px 14px; cursor:pointer; font-weight:700;">🖨️ Print / Save PDF</button></div>
         <div class="hdr">
-          <div><h2 style="margin:0;">INCOMING MATERIAL QA ${isPass ? "RELEASE" : "QUARANTINE / REVIEW"} REPORT</h2><div style="color:#475569; font-size:11px;">Generated by SpecGuard AI &middot; ALCOA+ Audit Trail Record</div></div>
-          <div style="text-align:right; font-size:11px;"><strong>Audit ID:</strong> ${esc(audit.audit_id)}<br/><strong>Timestamp:</strong> ${esc(audit.timestamp_ist)}</div>
+          <div><h2 style="margin:0;">INCOMING MATERIAL QA ${isPass ? "RELEASE" : "QUARANTINE / REVIEW"} REPORT</h2><div style="color:#475569; font-size:10.5px;">Generated by SpecGuard AI &middot; 21 CFR Part 11 / ALCOA+ Record</div></div>
+          <div style="text-align:right; font-size:10.5px;"><strong>Audit ID:</strong> ${esc(audit.audit_id)}<br/><strong>Timestamp:</strong> ${esc(audit.timestamp_ist)}</div>
         </div>
         <div class="verdict">${esc(report.verdict)} — ${esc(report.summary)}</div>
         <div class="meta">
@@ -537,16 +847,16 @@
           <div><strong>Mfg / Exp:</strong> ${esc(coa.mfg_date || "—")} / ${esc(coa.exp_date || "—")}</div>
           <div><strong>Source SHA-256:</strong> <code>${esc(doc_sha256)}</code></div>
         </div>
+        ${iqcHtml}
+        <h3 style="margin:10px 0 6px; font-size:12.5px;">Certificate of Analysis (CoA) Parameter Verification</h3>
         <table>
           <thead><tr><th>Parameter</th><th>Internal Spec</th><th>Vendor Spec</th><th>CoA Result</th><th>Status</th><th>Audit Note</th></tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <div style="font-size:10.5px; color:#475569; border:1px solid #cbd5e1; padding:7px 9px; background:#f8fafc;">
-          <strong>ALCOA+ Integrity Note:</strong> Original supplier CoA hash <code>${esc(doc_sha256)}</code> verified against Master Spec <code>${esc(spec.spec_code)}</code>. Human QA review and sign-off required prior to physical inventory release or rejection.
-        </div>
+        ${esigHtml}
         <div class="sig">
-          <div class="sig-box"><div style="height:40px;"></div><strong>QA Reviewer:</strong> ${esc(audit.reviewer || "__________________")}</div>
-          <div class="sig-box"><div style="height:40px;"></div><strong>QA Head / Authorized Signatory</strong></div>
+          <div class="sig-box"><div style="height:36px;"></div><strong>QA Reviewer:</strong> ${esc(audit.reviewer || "__________________")}</div>
+          <div class="sig-box"><div style="height:36px;"></div><strong>QA Head / Authorized Signatory</strong></div>
         </div>
         <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
       </body></html>`;
@@ -558,6 +868,38 @@
       win.document.close();
     }
 
+    async function loadScorecards() {
+      try {
+        const data = await (await fetch("/v1/scorecards")).json();
+        const cards = data.scorecards || [];
+        const tbody = document.getElementById("scorecardsBody");
+        if (!cards.length) {
+          tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">No supplier history yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = cards.map(c => {
+          const barCol = c.quality_score >= 88 ? "#22c55e" : (c.quality_score >= 70 ? "#f59e0b" : "#ef4444");
+          const riskCls = c.risk_tier === "PREFERRED" ? "PREFERRED" : (c.risk_tier === "WATCHLIST" ? "WATCHLIST" : "HIGH");
+          return `
+            <tr>
+              <td><strong>${esc(c.supplier_name)}</strong></td>
+              <td style="color:var(--muted);">${esc(c.materials || "—")}</td>
+              <td>${c.total_batches}</td>
+              <td><strong>${c.pass_rate_pct}%</strong></td>
+              <td style="color:${c.oos_batches ? "#fca5a5" : "#86efac"}; font-weight:700;">${c.oos_batches}</td>
+              <td style="color:${c.oot_alerts ? "#fcd34d" : "#94a3b8"}; font-weight:700;">${c.oot_alerts}</td>
+              <td>
+                <div class="score-bar-bg"><div class="score-bar-fill" style="width:${c.quality_score}%; background:${barCol};"></div></div>
+                <strong>${c.quality_score}</strong>/100
+              </td>
+              <td><span class="badge ${riskCls}">${esc(c.risk_tier)}</span></td>
+              <td style="font-size:0.78rem; color:var(--muted);">${esc(c.last_checked)}</td>
+            </tr>
+          `;
+        }).join("");
+      } catch (_) {}
+    }
+
     async function loadAuditLog() {
       try {
         const data = await (await fetch("/v1/audit-log")).json();
@@ -567,17 +909,23 @@
           tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr>';
           return;
         }
-        tbody.innerHTML = entries.map(e => `
-          <tr>
-            <td><code>${esc(e.audit_id)}</code></td>
-            <td style="font-size:0.78rem;">${esc(e.timestamp_ist)}</td>
-            <td><strong>${esc(e.material || "—")}</strong><br/><span style="color:var(--muted); font-size:0.76rem;">Batch: ${esc(e.batch_no || "—")}</span></td>
-            <td>${esc(e.supplier || "—")}</td>
-            <td><code>${esc(e.doc_sha256 || "—")}</code></td>
-            <td>${esc(e.reviewer || "—")}</td>
-            <td><span class="badge ${e.verdict_code === "GREEN" ? "PASS" : (e.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(e.verdict)}</span></td>
-          </tr>
-        `).join("");
+        tbody.innerHTML = entries.map(e => {
+          const es = e.e_signature;
+          const esigCell = es && es.signature_hash
+            ? `<span class="badge PASS">🔒 ${esc(es.signed_by)}</span><br/><code style="font-size:0.71rem; color:#86efac;">${esc(es.signature_hash)}</code>`
+            : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}')" style="padding:3px 9px; font-size:0.73rem;">✍️ Sign</button>`;
+          return `
+            <tr>
+              <td><code>${esc(e.audit_id)}</code></td>
+              <td style="font-size:0.77rem;">${esc(e.timestamp_ist)}</td>
+              <td><strong>${esc(e.material || "—")}</strong><br/><span style="color:var(--muted); font-size:0.75rem;">Batch: ${esc(e.batch_no || "—")}</span></td>
+              <td>${esc(e.supplier || "—")}</td>
+              <td><code>${esc(e.doc_sha256 || "—")}</code></td>
+              <td><span class="badge ${e.verdict_code === "GREEN" ? "PASS" : (e.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(e.verdict)}</span></td>
+              <td>${esigCell}</td>
+            </tr>
+          `;
+        }).join("");
       } catch (_) {}
     }
 
@@ -585,4 +933,3 @@
   </script>
 </body>
 </html>
-
