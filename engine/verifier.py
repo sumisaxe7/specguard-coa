@@ -97,6 +97,48 @@ def convert_unit(val: float, from_unit: str, to_unit: str) -> Tuple[float, bool]
     return val, False
 
 
+def parse_vendor_spec_limits(vendor_spec: str, spec_unit: str) -> Tuple[Optional[float], Optional[float]]:
+    """Parses a supplier's printed spec string (e.g. 'NMT 1.0%', '98.0% - 102.0%', 'NMT 0.003%')
+    into (min_val, max_val) normalized to spec_unit. Returns (None, None) if not numeric."""
+    s = str(vendor_spec or "").strip()
+    if not s or s == "—":
+        return None, None
+    nums = [float(x) for x in re.findall(r"(?<![a-zA-Z0-9])(\d+(?:\.\d+)?)", s)]
+    if not nums:
+        return None, None
+    low = s.lower()
+    found_unit = ""
+    for token, norm_u in (
+        ("ppb", "ppb"), ("ug/kg", "ppb"), ("µg/kg", "ppb"),
+        ("ppm", "ppm"), ("mg/kg", "ppm"), ("ug/g", "ppm"), ("µg/g", "ppm"),
+        ("mg/g", "mg/g"),
+        ("%", "%"), ("percent", "%"),
+        ("cfu", "cfu/g"),
+        ("°c", "°C"), ("deg", "°C"),
+    ):
+        if token in low:
+            found_unit = norm_u
+            break
+    eff_unit = found_unit or spec_unit
+
+    def _norm(v: float) -> Optional[float]:
+        cv, ok = convert_unit(v, eff_unit, spec_unit)
+        return cv if ok else None
+
+    if len(nums) >= 2 and re.search(r"[-–—]|to\b", low):
+        lo, hi = _norm(nums[0]), _norm(nums[1])
+        if lo is not None and hi is not None and lo <= hi:
+            return lo, hi
+    val = _norm(nums[0])
+    if val is None:
+        return None, None
+    if re.search(r"\b(nlt|min|minimum|not\s+less)\b|>=|≥|>", low):
+        return val, None
+    if re.search(r"\b(nmt|max|maximum|not\s+more)\b|<=|≤|<", low):
+        return None, val
+    return None, None
+
+
 def _parse_iso_date(raw: Optional[str]) -> Optional[date]:
     if not raw:
         return None
@@ -346,7 +388,9 @@ def verify_coa_against_spec(
     oos_count = 0
     oot_count = 0
     missing_count = 0
+    review_count = 0
     vendor_trap_count = 0
+    looser_spec_count = 0
 
     for sp in master_spec.get("params") or []:
         key = sp["key"]
@@ -370,6 +414,7 @@ def verify_coa_against_spec(
                 "unit": spec_unit,
                 "vendor_claim": "—",
                 "status": "MISSING",
+                "looser_vendor_spec": False,
                 "reason": "Parameter required by internal Master Spec was not found on supplier CoA.",
                 "trend_points": [],
             })
@@ -383,6 +428,7 @@ def verify_coa_against_spec(
         status = "PASS"
         reason = "Within internal Master Specification."
         norm_val: Optional[float] = None
+        looser_vendor_spec = False
         trend_points: List[Dict[str, Any]] = []
 
         if min_v is not None or max_v is not None:
@@ -443,6 +489,23 @@ def verify_coa_against_spec(
                                     f"OUT OF TREND (Downward Drift): 4 consecutive declining batches "
                                     f"({' → '.join(str(x) for x in recent)} {spec_unit}), approaching min limit ({min_v} {spec_unit})."
                                 )
+
+                    # Silent Looser Vendor Spec Check: catch looser supplier limits even when this lot's value passes
+                    v_min, v_max = parse_vendor_spec_limits(vendor_spec, spec_unit)
+                    looser_max = max_v is not None and v_max is not None and v_max > float(max_v) * 1.0001
+                    looser_min = min_v is not None and v_min is not None and v_min < float(min_v) * 0.9999
+                    if looser_max or looser_min:
+                        looser_vendor_spec = True
+                        looser_spec_count += 1
+                        if status == "PASS":
+                            status = "REVIEW"
+                            reason = (
+                                f"LOOSER VENDOR SPEC: Batch value passes ({conv_val} {spec_unit}), "
+                                f"but supplier's printed limit ({vendor_spec}) is looser than internal RMS ({spec_str}) "
+                                f"— IQC judgment required to align Quality Agreement before next lot."
+                            )
+                        elif status == "OOT":
+                            reason += f" Supplier's printed limit ({vendor_spec}) is also looser than internal RMS ({spec_str})."
         elif exp_txt:
             low_res = raw_res.lower()
             if exp_txt not in low_res and not any(tok in low_res for tok in exp_txt.split()[:2]):
@@ -453,6 +516,8 @@ def verify_coa_against_spec(
             oos_count += 1
         elif status == "OOT":
             oot_count += 1
+        elif status == "REVIEW":
+            review_count += 1
 
         findings.append({
             "key": key,
@@ -464,6 +529,7 @@ def verify_coa_against_spec(
             "unit": spec_unit,
             "vendor_claim": vendor_claim,
             "status": status,
+            "looser_vendor_spec": looser_vendor_spec,
             "reason": reason,
             "trend_points": trend_points,
         })
@@ -482,16 +548,29 @@ def verify_coa_against_spec(
             f"HOLD BATCH: {total_oos} Out-of-Specification / IQC failure(s) detected"
             + (f" — including {vendor_trap_count} Vendor Spec Trap(s)!" if vendor_trap_count else ".")
         )
-    elif total_oot > 0 or missing_count > 0:
-        verdict = "CONDITIONAL REVIEW (OOT / MISSING)"
+    elif total_oot > 0 or missing_count > 0 or review_count > 0:
+        verdict = "CONDITIONAL REVIEW (QA JUDGMENT REQUIRED)"
         verdict_code = "AMBER"
-        summary = f"QA REVIEW REQUIRED: 0 OOS failures, but {total_oot} OOT / IQC alert(s) and {missing_count} missing parameter(s)."
+        parts = []
+        if total_oot:
+            parts.append(f"{total_oot} OOT / IQC alert(s)")
+        if looser_spec_count:
+            parts.append(f"{looser_spec_count} looser vendor spec(s)")
+        elif review_count:
+            parts.append(f"{review_count} item(s) to review")
+        if missing_count:
+            parts.append(f"{missing_count} missing parameter(s)")
+        summary = "QA REVIEW REQUIRED: 0 OOS failures, but " + ", ".join(parts) + "."
     else:
         verdict = "APPROVED FOR RELEASE"
         verdict_code = "GREEN"
         summary = "ALL CLEAR: CoA parameters, Pharmacopeia grade, and IQC Bundle checks all comply with internal Master Spec."
 
-    rejection_email = _build_rejection_notice(extracted_coa, master_spec, findings, iqc_checks) if total_oos > 0 or total_oot > 0 else ""
+    has_actionable = total_oos > 0 or total_oot > 0 or missing_count > 0 or review_count > 0
+    chase_tpl = build_chase_templates(extracted_coa, master_spec, findings, iqc_checks) if has_actionable else {
+        "subject": "", "email_body": "", "whatsapp_text": "", "issue_summary": []
+    }
+    rejection_email = f"Subject: {chase_tpl['subject']}\n\n{chase_tpl['email_body']}" if chase_tpl["email_body"] else ""
 
     return {
         "verdict": verdict,
@@ -503,12 +582,15 @@ def verify_coa_against_spec(
             "oos": total_oos,
             "oot": total_oot,
             "missing": missing_count,
+            "review": review_count,
             "vendor_traps": vendor_trap_count,
+            "looser_specs": looser_spec_count,
             "iqc_checks": len(iqc_checks),
         },
         "findings": findings,
         "iqc_checks": iqc_checks,
         "rejection_email": rejection_email,
+        "chase_templates": chase_tpl,
     }
 
 
@@ -627,45 +709,107 @@ def _format_spec_limit(
     return expected_text or "—"
 
 
+def build_chase_templates(
+    coa: Dict[str, Any],
+    spec: Dict[str, Any],
+    findings: List[Dict[str, Any]],
+    iqc_checks: List[Dict[str, Any]],
+    supplier_portal_url: str = "",
+    due_hours: int = 48,
+) -> Dict[str, Any]:
+    """Generates standardized Email + WhatsApp vendor follow-up notices and concise issue summaries."""
+    issues = [f for f in findings if f["status"] in ("OOS", "OOT", "MISSING", "REVIEW")]
+    iqc_issues = [c for c in iqc_checks if c["status"] in ("OOS", "OOT", "REVIEW")]
+    if not issues and not iqc_issues:
+        return {"subject": "", "email_body": "", "whatsapp_text": "", "issue_summary": []}
+
+    supplier = coa.get("supplier_name") or "Supplier Quality Team"
+    mat = coa.get("material_name") or spec.get("material_name") or "Raw Material"
+    batch = coa.get("batch_no") or "N/A"
+    spec_code = spec.get("spec_code") or "Internal Spec"
+    has_oos = any(i["status"] == "OOS" for i in issues) or any(i["status"] == "OOS" for i in iqc_issues)
+    only_looser = not has_oos and all(i.get("looser_vendor_spec") for i in issues) and not iqc_issues
+
+    if has_oos:
+        subj_kind = "Action Required: Quarantine Hold & Revised CoA / Docs"
+    elif only_looser:
+        subj_kind = "Quality Agreement Alignment: Looser Vendor Spec on CoA"
+    else:
+        subj_kind = "IQC Clarification / Quality Alert"
+    subject = f"{subj_kind} — {mat} (Batch: {batch})"
+
+    issue_summary: List[str] = []
+    bullet_lines: List[str] = []
+    wa_bullets: List[str] = []
+    n = 1
+    for f in issues:
+        tag = "LOOSER SPEC" if (f["status"] == "REVIEW" and f.get("looser_vendor_spec")) else f["status"]
+        short_item = f"[{tag}] {f['parameter']}: CoA {f['coa_result']} vs. Internal {f['internal_spec']}"
+        if f.get("vendor_spec") and f["vendor_spec"] != "—":
+            short_item += f" (Vendor printed: {f['vendor_spec']})"
+        issue_summary.append(short_item)
+        bullet_lines.append(f"{n}. {short_item}\n   Detail: {f['reason']}")
+        wa_bullets.append(f"{n}) {short_item}")
+        n += 1
+    for c in iqc_issues:
+        short_item = f"[{c['status']} - {c['category']}] {c['check']}: {c['observed']} (Required: {c['expected']})"
+        issue_summary.append(short_item)
+        bullet_lines.append(f"{n}. {short_item}\n   Detail: {c['note']}")
+        wa_bullets.append(f"{n}) {short_item}")
+        n += 1
+
+    action_lines = (
+        [
+            f"- Batch {batch} is currently on QA Hold pending clarification / revised documentation.",
+            f"- Please respond within {due_hours} hours with revised CoA / missing declarations or CAPA details.",
+        ]
+        if has_oos
+        else [
+            f"- Please review the flagged spec / trend item(s) above and confirm alignment with {spec_code} within {due_hours} hours.",
+        ]
+    )
+    if supplier_portal_url:
+        action_lines.append(f"- Upload revised CoA / documents directly (no login required): {supplier_portal_url}")
+
+    email_body = "\n".join([
+        f"Dear {supplier},",
+        "",
+        f"During Incoming QA verification of {mat} (Batch No: {batch}) against our internal Master Specification ({spec_code}), the following item(s) require your attention:",
+        "",
+        *bullet_lines,
+        "",
+        "Action Required:",
+        *action_lines,
+        "",
+        "Regards,",
+        "Incoming Quality Control (IQC) / QA Department",
+    ])
+
+    wa_lines = [
+        f"*IQC Query — {mat} (Batch {batch})*",
+        f"Hi {supplier}, during incoming check against {spec_code}, please check:",
+        *wa_bullets,
+        f"Kindly share revised CoA / missing doc within {due_hours}h.",
+    ]
+    if supplier_portal_url:
+        wa_lines.append(f"Direct upload link (no login needed): {supplier_portal_url}")
+    whatsapp_text = "\n".join(wa_lines)
+
+    return {
+        "subject": subject,
+        "email_body": email_body,
+        "whatsapp_text": whatsapp_text,
+        "issue_summary": issue_summary,
+    }
+
+
 def _build_rejection_notice(
     coa: Dict[str, Any],
     spec: Dict[str, Any],
     findings: List[Dict[str, Any]],
     iqc_checks: List[Dict[str, Any]],
 ) -> str:
-    issues = [f for f in findings if f["status"] in ("OOS", "OOT", "MISSING")]
-    iqc_issues = [c for c in iqc_checks if c["status"] in ("OOS", "OOT")]
-    if not issues and not iqc_issues:
+    tpl = build_chase_templates(coa, spec, findings, iqc_checks)
+    if not tpl["email_body"]:
         return ""
-    supplier = coa.get("supplier_name") or "Supplier Quality Team"
-    mat = coa.get("material_name") or spec.get("material_name") or "Raw Material"
-    batch = coa.get("batch_no") or "N/A"
-    has_oos = any(i["status"] == "OOS" for i in issues) or any(i["status"] == "OOS" for i in iqc_issues)
-    lines = [
-        f"Subject: QA {'Non-Conformance / Quarantine Hold' if has_oos else 'Out-of-Trend / IQC Quality Alert'} — {mat} (Batch: {batch})",
-        "",
-        f"Dear {supplier},",
-        "",
-        f"During incoming QA verification of {mat} (Batch No: {batch}) against our internal Master Specification ({spec.get('spec_code', 'Internal Spec')}), the following issue(s) were flagged:",
-        "",
-    ]
-    n = 1
-    for f in issues:
-        lines.append(
-            f"{n}. [{f['status']}] {f['parameter']}: CoA Result = {f['coa_result']} | "
-            f"Internal Spec = {f['internal_spec']} (Vendor Spec: {f['vendor_spec']}). {f['reason']}"
-        )
-        n += 1
-    for c in iqc_issues:
-        lines.append(f"{n}. [{c['status']} - {c['category']}] {c['check']}: {c['note']}")
-        n += 1
-    lines.extend([
-        "",
-        "Action Required:",
-        "- This batch is placed on QA Quarantine Hold (do not dispatch / do not release to production).",
-        "- Please share root-cause analysis (RCA), re-test data, and CAPA / replacement batch details within 48 hours.",
-        "",
-        "Regards,",
-        "Quality Assurance Department",
-    ])
-    return "\n".join(lines)
+    return f"Subject: {tpl['subject']}\n\n{tpl['email_body']}"

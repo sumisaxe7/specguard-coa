@@ -11,17 +11,20 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from PIL import Image
 
+from engine.chases import ChaseStore, build_demo_corrected_coa
 from engine.extractor import CoAExtractor
 from engine.samples import DEMO_COA_CASES, HISTORICAL_BATCHES, SEED_SUPPLIER_HISTORY
 from engine.spec_builder import SpecBuilder, normalize_spec_dict
 from engine.verifier import (
     DEFAULT_MASTER_SPECS,
+    build_chase_templates,
     build_erp_release_payload,
     compute_supplier_scorecards,
     verify_coa_against_spec,
@@ -33,6 +36,7 @@ DATA_DIR = BASE_DIR / "data"
 CACHE_DIR = DATA_DIR / "cache"
 SPECS_FILE = DATA_DIR / "master_specs.json"
 AUDIT_FILE = DATA_DIR / "audit_log.jsonl"
+DB_FILE = DATA_DIR / "specguard.db"
 IST_TZ = timezone(timedelta(hours=5, minutes=30))
 
 app = FastAPI(
@@ -51,6 +55,16 @@ app.add_middleware(
 
 extractor = CoAExtractor()
 spec_builder = SpecBuilder(extractor)
+chase_store = ChaseStore(DB_FILE)
+
+# Seed 1 realistic open vendor chase on fresh DB so the Vendor Chases dashboard works immediately
+try:
+    _d = DEMO_COA_CASES["paracetamol_vendor_trap"]
+    _sp = DEFAULT_MASTER_SPECS[_d["spec_id"]]
+    _rep = verify_coa_against_spec(_d["coa"], _sp, HISTORICAL_BATCHES.get(_d["spec_id"], []), _d.get("iqc_bundle"))
+    chase_store.seed_demo_if_empty(_sp, _d["coa"], _rep)
+except Exception:
+    pass
 
 
 def _now_ist() -> str:
@@ -126,7 +140,7 @@ def _read_audit_rows() -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]
     return verify_rows, esign_by_id
 
 
-def _extract_coa_from_b64(file_base64: str, filename: str) -> Tuple[Dict[str, Any], str, bool]:
+def _extract_coa_from_b64(file_base64: str, filename: str, ephemeral: bool = False) -> Tuple[Dict[str, Any], str, bool]:
     raw_b64 = file_base64.split(",", 1)[-1].strip()
     try:
         blob = base64.b64decode(raw_b64)
@@ -136,9 +150,8 @@ def _extract_coa_from_b64(file_base64: str, filename: str) -> Tuple[Dict[str, An
     doc_hash = hashlib.sha256(blob).hexdigest()
     short_hash = doc_hash[:16].upper()
 
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"coa_{doc_hash[:24]}.json"
-    if cache_file.is_file():
+    if not ephemeral and cache_file.is_file():
         try:
             return json.loads(cache_file.read_text(encoding="utf-8")), short_hash, True
         except Exception:
@@ -164,12 +177,14 @@ def _extract_coa_from_b64(file_base64: str, filename: str) -> Tuple[Dict[str, An
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    try:
-        tmp = cache_file.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(extracted_coa, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(cache_file)
-    except Exception:
-        pass
+    if not ephemeral:
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = cache_file.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(extracted_coa, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(cache_file)
+        except Exception:
+            pass
 
     return extracted_coa, short_hash, False
 
@@ -180,6 +195,48 @@ class UploadVerifyRequest(BaseModel):
     filename: str = "supplier_coa.pdf"
     reviewer_name: str = "QA Reviewer"
     iqc_bundle: Optional[Dict[str, Any]] = None
+    ephemeral_mode: bool = False
+
+
+class CreateChaseRequest(BaseModel):
+    audit_id: str = ""
+    spec_id: str
+    material_name: str
+    spec_code: str = ""
+    batch_no: str = ""
+    supplier_name: str = ""
+    supplier_email: str = ""
+    supplier_whatsapp: str = ""
+    due_hours: int = 48
+    created_by: str = "QA Reviewer"
+    notes: str = ""
+    coa: Dict[str, Any] = {}
+    findings: List[Dict[str, Any]] = []
+    iqc_checks: List[Dict[str, Any]] = []
+    email_subject: Optional[str] = None
+    email_body: Optional[str] = None
+    whatsapp_text: Optional[str] = None
+
+
+class ChaseRemindRequest(BaseModel):
+    actor: str = "QA Reviewer"
+    channel: str = "email"
+
+
+class ChaseStatusRequest(BaseModel):
+    status: str
+    actor: str = "QA Reviewer"
+    notes: str = ""
+
+
+class ChaseRevisedSubmitRequest(BaseModel):
+    actor: str = "Supplier Portal"
+    simulate_clean: bool = False
+    demo_id: Optional[str] = None
+    file_base64: Optional[str] = None
+    filename: str = "revised_coa.pdf"
+    provided_declarations: Optional[List[str]] = None
+    ephemeral_mode: bool = False
 
 
 class SpecUpdateRequest(BaseModel):
@@ -224,6 +281,9 @@ class SupplierPrecheckRequest(BaseModel):
     file_base64: Optional[str] = None
     filename: str = "supplier_coa.pdf"
     iqc_bundle: Optional[Dict[str, Any]] = None
+
+
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -369,7 +429,7 @@ def verify_upload(req: UploadVerifyRequest):
     if not spec:
         raise HTTPException(status_code=404, detail="Master Spec not found.")
 
-    extracted_coa, short_hash, cached = _extract_coa_from_b64(req.file_base64, req.filename)
+    extracted_coa, short_hash, cached = _extract_coa_from_b64(req.file_base64, req.filename, ephemeral=req.ephemeral_mode)
     history = HISTORICAL_BATCHES.get(req.spec_id, [])
     report = verify_coa_against_spec(extracted_coa, spec, history, req.iqc_bundle)
     audit_rec = _append_audit({
@@ -385,6 +445,7 @@ def verify_upload(req: UploadVerifyRequest):
         "oos": report["counts"]["oos"],
         "oot": report["counts"]["oot"],
         "cached": cached,
+        "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
     })
     erp_payload = build_erp_release_payload(extracted_coa, spec, report, audit_rec)
     return {
@@ -514,3 +575,199 @@ def supplier_precheck(req: SupplierPrecheckRequest):
 def get_audit_log():
     rows, _ = _read_audit_rows()
     return {"entries": rows[:50]}
+
+
+# ---------------- VENDOR FOLLOW-UP (CHASE) TRACKER & MAGIC UPLOAD LOOP ----------------
+
+@app.get("/v1/chases")
+def list_vendor_chases(status: Optional[str] = None):
+    return chase_store.list_chases(status_filter=status)
+
+
+@app.get("/v1/chases/{case_id}")
+def get_vendor_chase(case_id: str):
+    chase = chase_store.get_chase(case_id)
+    if not chase:
+        raise HTTPException(status_code=404, detail="Vendor chase case not found.")
+    spec = _load_specs().get(chase["spec_id"])
+    return {"chase": chase, "spec": spec}
+
+
+@app.post("/v1/chases")
+def create_vendor_chase(req: CreateChaseRequest, request: Request):
+    specs = _load_specs()
+    spec = specs.get(req.spec_id) or {"spec_id": req.spec_id, "material_name": req.material_name, "spec_code": req.spec_code}
+    case_id = f"CHASE-{datetime.now(timezone.utc).strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+    base_url = str(request.base_url).rstrip("/")
+    magic_url = f"{base_url}/supplier?case={case_id}"
+
+    coa_obj = dict(req.coa or {})
+    coa_obj.setdefault("material_name", req.material_name or spec.get("material_name"))
+    coa_obj.setdefault("supplier_name", req.supplier_name or "Supplier Quality Team")
+    coa_obj.setdefault("batch_no", req.batch_no or "N/A")
+
+    tpl = build_chase_templates(
+        coa_obj,
+        spec,
+        req.findings,
+        req.iqc_checks,
+        supplier_portal_url=magic_url,
+        due_hours=req.due_hours,
+    )
+    email_subject = (req.email_subject or "").strip() or tpl["subject"]
+    email_body = (req.email_body or "").strip() or tpl["email_body"]
+    whatsapp_text = (req.whatsapp_text or "").strip() or tpl["whatsapp_text"]
+    if magic_url not in email_body:
+        email_body += f"\n\nDirect upload link (no login required): {magic_url}"
+    if magic_url not in whatsapp_text:
+        whatsapp_text += f"\nDirect upload link (no login needed): {magic_url}"
+
+    snapshot = {
+        "findings": [f for f in (req.findings or []) if f.get("status") != "PASS"],
+        "iqc_checks": [c for c in (req.iqc_checks or []) if c.get("status") != "PASS"],
+    }
+    chase = chase_store.create_chase(
+        audit_id=req.audit_id,
+        spec_id=req.spec_id,
+        material_name=req.material_name or spec.get("material_name") or "Raw Material",
+        spec_code=req.spec_code or spec.get("spec_code") or "",
+        batch_no=req.batch_no or "N/A",
+        supplier_name=req.supplier_name or "Supplier Quality Team",
+        supplier_email=req.supplier_email,
+        supplier_whatsapp=req.supplier_whatsapp,
+        issue_summary=tpl["issue_summary"],
+        initial_snapshot=snapshot,
+        email_subject=email_subject,
+        email_body=email_body,
+        whatsapp_text=whatsapp_text,
+        created_by=req.created_by,
+        due_hours=req.due_hours,
+        notes=req.notes,
+        case_id_override=case_id,
+    )
+    _append_audit({
+        "event_type": "vendor_chase",
+        "source": f"chase:{case_id}",
+        "reviewer": req.created_by,
+        "spec_id": req.spec_id,
+        "material": chase["material_name"],
+        "supplier": chase["supplier_name"],
+        "batch_no": chase["batch_no"],
+        "doc_sha256": req.audit_id or case_id,
+        "verdict": f"VENDOR CHASE OPENED ({case_id})",
+        "verdict_code": "AMBER",
+        "oos": 0,
+        "oot": 0,
+    })
+    return {"status": "CREATED", "case_id": case_id, "magic_url": magic_url, "chase": chase}
+
+
+@app.post("/v1/chases/{case_id}/remind")
+def remind_vendor_chase(case_id: str, req: ChaseRemindRequest):
+    chase = chase_store.mark_reminded(case_id, actor=req.actor, channel=req.channel)
+    if not chase:
+        raise HTTPException(status_code=404, detail="Vendor chase case not found.")
+    return {"status": "REMINDED", "chase": chase}
+
+
+@app.post("/v1/chases/{case_id}/status")
+def update_vendor_chase_status(case_id: str, req: ChaseStatusRequest):
+    try:
+        chase = chase_store.update_status(case_id, req.status, actor=req.actor, notes=req.notes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not chase:
+        raise HTTPException(status_code=404, detail="Vendor chase case not found.")
+    if req.status == "resolved":
+        _append_audit({
+            "event_type": "vendor_chase",
+            "source": f"chase:{case_id}",
+            "reviewer": req.actor,
+            "spec_id": chase["spec_id"],
+            "material": chase["material_name"],
+            "supplier": chase["supplier_name"],
+            "batch_no": chase["batch_no"],
+            "doc_sha256": chase.get("revised_audit_id") or case_id,
+            "verdict": f"VENDOR CHASE RESOLVED ({case_id})",
+            "verdict_code": "GREEN",
+            "oos": 0,
+            "oot": 0,
+        })
+    return {"status": "UPDATED", "chase": chase}
+
+
+@app.post("/v1/chases/{case_id}/submit-revised")
+def submit_revised_coa_for_chase(case_id: str, req: ChaseRevisedSubmitRequest):
+    chase = chase_store.get_chase(case_id)
+    if not chase:
+        raise HTTPException(status_code=404, detail="Vendor chase case not found.")
+    specs = _load_specs()
+    spec = specs.get(chase["spec_id"])
+    if not spec:
+        raise HTTPException(status_code=404, detail="Buyer Master Spec not found.")
+
+    cached = False
+    bundle: Dict[str, Any] = {}
+    if req.simulate_clean:
+        coa, bundle = build_demo_corrected_coa(spec, chase["batch_no"], chase["supplier_name"])
+        doc_hash = hashlib.sha256(json.dumps(coa, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper()
+        source = f"chase_revision:{case_id}:simulated_clean"
+    elif req.demo_id:
+        demo = DEMO_COA_CASES.get(req.demo_id)
+        if not demo:
+            raise HTTPException(status_code=404, detail="Sample CoA not found.")
+        coa = json.loads(json.dumps(demo["coa"]))
+        bundle = dict(demo.get("iqc_bundle") or {})
+        doc_hash = hashlib.sha256(json.dumps(coa, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper()
+        source = f"chase_revision:{case_id}:demo:{req.demo_id}"
+    elif req.file_base64:
+        coa, doc_hash, cached = _extract_coa_from_b64(req.file_base64, req.filename, ephemeral=req.ephemeral_mode)
+        if not coa.get("supplier_name"):
+            coa["supplier_name"] = chase["supplier_name"]
+        source = f"chase_revision:{case_id}:{req.filename}"
+    else:
+        raise HTTPException(status_code=400, detail="Upload a revised CoA file or choose a sample revision.")
+
+    if req.provided_declarations is not None:
+        bundle["provided_declarations"] = list(req.provided_declarations)
+
+    history = HISTORICAL_BATCHES.get(chase["spec_id"], [])
+    report = verify_coa_against_spec(coa, spec, history, bundle if bundle else None)
+    cleared = int(report["counts"]["oos"]) == 0 and int(report["counts"].get("review") or 0) == 0
+    gate_status = "CLEARED_TO_SHIP" if cleared else "SHIPMENT_BLOCKED"
+    gate_pass_id = f"GP-{uuid.uuid4().hex[:8].upper()}" if cleared else None
+
+    audit_rec = _append_audit({
+        "source": source,
+        "reviewer": req.actor or f"Vendor Revision ({chase['supplier_name']})",
+        "spec_id": chase["spec_id"],
+        "material": coa.get("material_name") or chase["material_name"],
+        "supplier": coa.get("supplier_name") or chase["supplier_name"],
+        "batch_no": coa.get("batch_no") or chase["batch_no"],
+        "doc_sha256": doc_hash,
+        "verdict": f"REVISED COA ({case_id}): {report['verdict']}",
+        "verdict_code": report["verdict_code"],
+        "oos": report["counts"]["oos"],
+        "oot": report["counts"]["oot"],
+        "cached": cached,
+        "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
+    })
+    updated_chase = chase_store.attach_revised_verification(
+        case_id=case_id,
+        new_report=report,
+        new_audit_id=audit_rec["audit_id"],
+        actor=req.actor or f"Vendor ({chase['supplier_name']})",
+    )
+    return {
+        "status": "REVERIFIED",
+        "case_id": case_id,
+        "gate_status": gate_status,
+        "gate_pass_id": gate_pass_id,
+        "doc_sha256": doc_hash,
+        "audit": audit_rec,
+        "spec": spec,
+        "coa": coa,
+        "report": report,
+        "chase": updated_chase,
+        "diff": (updated_chase or {}).get("revised_diff") or [],
+    }

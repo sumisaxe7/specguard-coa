@@ -7,142 +7,177 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
-  <style>
-    :root {
-      --bg: #f1f4f1; --card: #ffffff; --card-2: #f7f9f7; --border: #dae1dc; --ink: #0c1a1e;
-      --text: #0f1d20; --text-2: #3c4b4e; --muted: #64757a; --accent: #1238e0; --accent-bg: #e9edfe;
-      --green: #0b7a4b; --green-bg: #e3f4eb; --amber: #9a5400; --amber-bg: #fff1d6; --red: #c8201e; --red-bg: #fdebe9;
-      --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
-      --display: "Bricolage Grotesque", "IBM Plex Sans", -apple-system, sans-serif;
-      --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
-    button, input, select { font-family: inherit; }
-    code { font-family: var(--mono); font-size: 0.92em; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 12px; font: 600 1.06rem/1.3 var(--display); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 5px; font-weight: 500; }
-    select, input[type="text"], input[type="file"], input[type="number"], input[type="password"] {
-      width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid #c3cdc7; background: #fff; color: var(--text); font-size: 0.9rem;
-    }
-    button { cursor: pointer; border: 1px solid transparent; border-radius: 7px; padding: 10px 16px; font-weight: 600; font-size: 0.88rem; background: var(--accent); color: #fff; }
-    button:hover { background: #0c2bb5; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-ghost { background: #fff; border-color: #c3cdc7; color: var(--text); }
-    .btn-ghost:hover { background: var(--card-2); border-color: var(--ink); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 11px 10px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
-    tbody tr:last-child td { border-bottom: none; }
-    .badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font: 600 0.76rem/1.6 var(--mono); white-space: nowrap; }
-    .badge.PASS, .badge.PREFERRED { background: var(--green-bg); color: var(--green); }
-    .badge.OOS, .badge.HIGH { background: var(--red); color: #fff; }
-    .badge.OOT, .badge.WATCHLIST { background: var(--amber-bg); color: var(--amber); }
-    .badge.MISSING, .badge.REVIEW { background: #e6ebe8; color: var(--text-2); }
-    .status-msg { font-size: 0.86rem; color: var(--accent); margin-top: 10px; min-height: 20px; }
-    .err { color: var(--red); }
-    @media (prefers-reduced-motion: no-preference) { button, .tab-btn, .demo-btn { transition: background 0.15s, border-color 0.15s; } }
-
-    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px 60px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 22px 0; }
-    .brand { display: flex; align-items: center; gap: 11px; } .logo { width: 34px; height: 34px; flex: none; }
-    h1 { margin: 0; font: 700 1.2rem/1.1 var(--display); } .sub { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
-    .back-link { font-size: 0.86rem; color: var(--accent); }
-    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; } .col { flex: 1; min-width: 180px; }
-    .gate-box { border-radius: 10px; padding: 26px 28px; margin-bottom: 16px; color: #fff; }
-    .gate-box.CLEARED_TO_SHIP { background: var(--green); } .gate-box.SHIPMENT_BLOCKED { background: var(--red); }
-    .gate-title { font: 700 2.1rem/1.1 var(--display); letter-spacing: -0.01em; }
-    .gate-pass-pill { display: inline-block; margin-top: 12px; padding: 8px 14px; border-radius: 7px; background: #fff; color: var(--green); font: 600 1rem var(--mono); }
-    ul.block-list { margin: 14px 0 0; padding-left: 18px; font-size: 0.95rem; }
-  </style>
+  <link rel="stylesheet" href="/static/ui.css" />
 </head>
 <body>
-  <div class="wrap">
-    <div class="topbar">
-      <a href="/" class="brand" style="text-decoration:none; color:inherit;" title="Return to Buyer QA Workbench">
-        <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div>
-          <h1>SpecGuard AI supplier portal</h1>
-          <div class="sub">Check your batch against the buyer's specification before you load the truck</div>
-        </div>
-      </a>
-      <a href="/" class="back-link">Go to the buyer workbench</a>
-    </div>
-
-    <div class="card">
-      <h2>Check a batch before dispatch</h2>
-      <div class="row">
-        <div class="col">
-          <label for="specSelect">Buyer Material Specification</label>
-          <select id="specSelect"></select>
-        </div>
-        <div class="col">
-          <label for="supplierName">Supplier Company Name</label>
-          <input id="supplierName" type="text" placeholder="e.g. Your Company Ltd." />
+  <header class="top"><div class="in">
+    <a href="/supplier" class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>SpecGuard AI</a>
+    <a href="/" class="top-link" style="margin-left:auto;">Buyer’s side</a>
+  </div></header>
+  <main>
+    <section class="hero" style="--shot:url(/static/gate.jpg)"><div class="in">
+      <div>
+        <h1 id="supHeroTitle">Will this batch pass at the buyer’s gate?</h1>
+        <p id="supHeroLead" class="lead">Check it against the buyer’s specification before you load the truck. A failed lot costs less at your gate than at theirs.</p>
+        <div id="caseBanner" class="case-banner" style="display:none; margin-top:22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong style="color:var(--amber); font-family:var(--mono); font-size:0.9rem;">BUYER FOLLOW-UP CASE · <span id="caseIdText"></span></strong>
+            <span id="caseAgeBadge" class="badge AWAITING"></span>
+          </div>
+          <h2 id="caseTitle" style="margin-top:6px;"></h2>
+          <p id="caseMeta" style="margin:4px 0 0; color:var(--muted); font-size:0.95rem;"></p>
+          <ul id="caseIssuesList"></ul>
         </div>
       </div>
-      <div class="row">
-        <div class="col">
-          <label for="poNumber">Buyer Purchase Order (PO) No.</label>
-          <input id="poNumber" type="text" placeholder="e.g. PO-2026-4492" />
+      <div class="sheet">
+        <label class="drop" id="coaDrop"><input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" aria-label="Batch certificate, PDF or scan" /><div><b id="dropTitle">Drop your certificate here</b><br/><span>PDF, scan or photo. Or click to choose a file.</span></div></label>
+        <div class="row" style="margin-top:18px;">
+          <div class="col"><label for="specSelect">Buyer’s specification</label><select id="specSelect"></select></div>
+          <div class="col"><label for="supplierName">Your company</label><input id="supplierName" type="text" placeholder="e.g. Your Company Ltd." /></div>
         </div>
-        <div class="col" style="max-width:170px;">
-          <label for="qtyKg">Dispatch Quantity (kg)</label>
-          <input id="qtyKg" type="number" step="any" placeholder="500" />
+        <div class="row" style="margin-top:14px;">
+          <div class="col"><label for="poNumber">Purchase order</label><input id="poNumber" type="text" placeholder="e.g. PO-2026-4492" /></div>
+          <div class="col"><label for="qtyKg">Quantity (kg)</label><input id="qtyKg" type="number" step="any" placeholder="500" /></div>
         </div>
-        <div class="col">
-          <label for="coaFile">Upload Batch CoA (PDF / Image)</label>
-          <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
+        <div id="caseDeclWrap" style="display:none; margin-top:14px;">
+          <label>Declarations attached with this revised CoA</label>
+          <div class="decl-grid" id="caseDeclGrid"></div>
         </div>
+        <button id="checkBtn" class="btn-wide" onclick="runUploadPrecheck()">Check this batch</button>
+        <button id="caseDemoBtn" class="btn-ghost btn-wide" style="display:none; margin-top:10px; padding:12px;" onclick="submitCaseRevised(true)">Test with a corrected sample CoA (demo)</button>
+        <div id="statusMsg" class="status-msg" role="status"></div>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <button id="checkBtn" onclick="runUploadPrecheck()">Check this batch</button>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-ghost" onclick="runSamplePrecheck('mcc_clean_release', 'mcc_ph102_excipient')">Sample: clean batch</button>
-          <button class="btn-ghost" onclick="runSamplePrecheck('paracetamol_vendor_trap', 'paracetamol_api_usp')">Sample: spec trap</button>
-          <button class="btn-ghost" onclick="runSamplePrecheck('ipa_unit_conversion_trap', 'ipa_pharma_solvent')">Sample: units and shelf life</button>
-        </div>
-      </div>
-      <div id="statusMsg" class="status-msg"></div>
-    </div>
+    </div></section>
 
     <div id="gateResultWrap" style="display:none;">
-      <div id="gateBox" class="gate-box">
-        <div id="gateTitle" class="gate-title"></div>
-        <div id="gateSub" style="font-size:0.88rem; margin-top:6px;"></div>
-        <div id="gatePassArea"></div>
-        <ul id="blockList" class="block-list" style="display:none;"></ul>
+      <section id="gateBox" class="verdict"><div class="in"><h2 id="gateTitle"></h2><p id="gateSub"></p><div id="gatePassArea"></div></div></section>
+      <div class="in" id="caseDiffWrap" style="display:none; padding-top:28px;">
+        <div id="caseDiffBox" class="diff-box"></div>
       </div>
-
-      <div class="card">
-        <h2>Check by check</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>Parameter / IQC Check</th><th>Buyer Requirement</th><th>Your Batch Result</th><th>Status</th><th>Note</th></tr></thead>
-            <tbody id="precheckBody"></tbody>
-          </table>
-        </div>
+      <section id="stage" class="stage"><div class="in"></div></section>
+      <div class="in">
+        <section class="sec"><div class="sec-h"><h2>Every line, against the buyer’s limits</h2></div><div id="precheckBody" class="lines"></div></section>
+        <section class="sec" id="docSec"><div class="sec-h"><h2>Documents for this shipment</h2></div><div id="docBody" class="docs"></div></section>
       </div>
     </div>
-  </div>
 
+    <section class="in sec">
+      <h2>Try it with a sample batch</h2>
+      <div class="lots">
+        <button class="lot" onclick="runSamplePrecheck('paracetamol_vendor_trap', 'paracetamol_api_usp')"><b>Paracetamol</b><span class="big bad">0.68%</span><span>Inside your own moisture limit, outside the buyer’s.</span><span class="go">Check this batch</span></button>
+        <button class="lot" onclick="runSamplePrecheck('mcc_clean_release', 'mcc_ph102_excipient')"><b>Microcrystalline cellulose</b><span class="big good">6 of 6</span><span>Every line and every document in order.</span><span class="go">Check this batch</span></button>
+        <button class="lot" onclick="runSamplePrecheck('ipa_unit_conversion_trap', 'ipa_pharma_solvent')"><b>Isopropyl alcohol</b><span class="big bad">25 ppm</span><span>Printed as 0.0025%, and too little shelf life left.</span><span class="go">Check this batch</span></button>
+      </div>
+    </section>
+  </main>
+  <footer class="foot"><div class="in">SpecGuard AI supplier portal. Your buyer sees the same checks when the lot arrives.</div></footer>
+
+  <script src="/static/ui.js"></script>
   <script>
-    function esc(s) {
-      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    }
+    let activeCaseId = new URLSearchParams(window.location.search).get("case") || "";
+    let activeCase = null;
 
     async function loadSpecs() {
       const data = await (await fetch("/v1/specs")).json();
       const sel = document.getElementById("specSelect");
       sel.innerHTML = (data.specs || []).map(s => `<option value="${esc(s.spec_id)}">${esc(s.material_name)} (${esc(s.spec_code)})</option>`).join("");
+      if (activeCaseId) await loadCaseContext(activeCaseId);
+    }
+
+    async function loadCaseContext(caseId) {
+      try {
+        const res = await fetch(`/v1/chases/${encodeURIComponent(caseId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        activeCase = data.chase;
+        const spec = data.spec || {};
+        document.getElementById("supHeroTitle").textContent = "Submit your revised certificate";
+        document.getElementById("supHeroLead").textContent = "No account needed. Upload the updated CoA below — it is checked instantly against the buyer’s open items and sent straight to their IQC queue.";
+        document.getElementById("dropTitle").textContent = "Drop revised certificate here";
+        document.getElementById("checkBtn").textContent = "Upload & re-verify for buyer";
+        document.getElementById("caseDemoBtn").style.display = "block";
+
+        document.getElementById("caseBanner").style.display = "block";
+        document.getElementById("caseIdText").textContent = activeCase.case_id;
+        document.getElementById("caseAgeBadge").textContent = (activeCase.age_label || "OPEN").toUpperCase();
+        document.getElementById("caseTitle").textContent = `${activeCase.material_name} · Batch ${activeCase.batch_no}`;
+        document.getElementById("caseMeta").textContent = `Buyer spec: ${activeCase.spec_code} · Opened ${activeCase.created_at_ist}`;
+        document.getElementById("caseIssuesList").innerHTML = (activeCase.issue_summary || []).map(x => `<li>${esc(x)}</li>`).join("");
+
+        const sel = document.getElementById("specSelect");
+        if (activeCase.spec_id) { sel.value = activeCase.spec_id; sel.disabled = true; }
+        if (activeCase.supplier_name) document.getElementById("supplierName").value = activeCase.supplier_name;
+
+        const reqDecls = spec.required_declarations || [];
+        if (reqDecls.length) {
+          document.getElementById("caseDeclWrap").style.display = "block";
+          document.getElementById("caseDeclGrid").innerHTML = reqDecls.map(d =>
+            `<label class="decl-chip"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`
+          ).join("");
+        }
+      } catch (_) {}
+    }
+
+    async function submitCaseRevised(simulateClean) {
+      const st = document.getElementById("statusMsg");
+      const btn = document.getElementById("checkBtn");
+      const drop = document.getElementById("coaDrop");
+      const payload = {
+        actor: `Supplier (${document.getElementById("supplierName").value.trim() || activeCase?.supplier_name || "Vendor"})`,
+        simulate_clean: !!simulateClean,
+      };
+      const declInputs = document.querySelectorAll("#caseDeclGrid input:checked");
+      if (document.getElementById("caseDeclWrap").style.display === "block") {
+        payload.provided_declarations = Array.from(declInputs).map(i => i.value);
+      }
+      if (!simulateClean) {
+        const fi = document.getElementById("coaFile");
+        if (!fi.files || !fi.files.length) {
+          st.innerHTML = '<span style="color:#c8201e;">Choose your revised certificate first, or click Test with a corrected sample CoA.</span>';
+          return;
+        }
+        payload.file_base64 = await readFile(fi.files[0]);
+        payload.filename = fi.files[0].name;
+      }
+      btn.disabled = true;
+      drop.classList.add("reading");
+      st.textContent = "Re-verifying your revised certificate against the buyer’s open items…";
+      try {
+        const res = await fetch(`/v1/chases/${encodeURIComponent(activeCaseId)}/submit-revised`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Re-verification failed");
+        st.textContent = "";
+        renderGateResult(data);
+        const diff = data.diff || [];
+        const wrap = document.getElementById("caseDiffWrap");
+        if (diff.length) {
+          wrap.style.display = "block";
+          document.getElementById("caseDiffBox").innerHTML = `
+            <h4>Before &rarr; After Revision Diff (sent to buyer’s IQC queue for ${esc(activeCaseId)})</h4>
+            ${diff.map(d => `
+              <div class="diff-line">
+                <div><strong>${esc(d.item)}</strong></div>
+                <div><code>${esc(d.before_value)}</code> <span class="badge ${esc(d.before_status)}">${esc(d.before_status)}</span> &rarr; <code>${esc(d.after_value)}</code> <span class="badge ${esc(d.after_status)}">${esc(d.after_status)}</span></div>
+              </div>`).join("")}`;
+        } else {
+          wrap.style.display = "none";
+        }
+      } catch (e) {
+        st.innerHTML = `<span style="color:#c8201e;">${esc(e.message)}</span>`;
+      } finally {
+        drop.classList.remove("reading");
+        btn.disabled = false;
+      }
     }
 
     async function runSamplePrecheck(demoId, specId) {
       document.getElementById("specSelect").value = specId;
       const st = document.getElementById("statusMsg");
-      st.textContent = "Running pre-shipment specification gate check...";
+      st.textContent = "Checking this batch…";
       try {
         const res = await fetch("/v1/supplier/precheck", {
           method: "POST",
@@ -165,22 +200,20 @@
     }
 
     async function runUploadPrecheck() {
+      if (activeCaseId && activeCase) return submitCaseRevised(false);
       const fi = document.getElementById("coaFile");
       const st = document.getElementById("statusMsg");
       if (!fi.files || !fi.files.length) {
-        st.innerHTML = '<span style="color:#c8201e;">Select a CoA PDF/Image or click one of the 1-click Demo buttons.</span>';
+        st.innerHTML = '<span style="color:#c8201e;">Choose a certificate first, or try a sample batch below.</span>';
         return;
       }
       const btn = document.getElementById("checkBtn");
       btn.disabled = true;
-      st.textContent = "Extracting CoA and verifying against Buyer Master Spec...";
+      const drop = document.getElementById("coaDrop");
+      drop.classList.add("reading");
+      st.textContent = "Reading the certificate. This usually takes about ten seconds.";
       try {
-        const b64 = await new Promise((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(r.result);
-          r.onerror = reject;
-          r.readAsDataURL(fi.files[0]);
-        });
+        const b64 = await readFile(fi.files[0]);
         const res = await fetch("/v1/supplier/precheck", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -200,43 +233,35 @@
       } catch (e) {
         st.innerHTML = `<span style="color:#c8201e;">${esc(e.message)}</span>`;
       } finally {
+        drop.classList.remove("reading");
         btn.disabled = false;
       }
     }
 
+    // The shared wording speaks to the buyer; here the reader is the supplier
+    const words = {
+      "The supplier passed this lot against their own limit": "You passed this lot against your own limit", "Yours is": "The buyer’s is",
+      "The supplier passed it": "You passed it", "your limit and the supplier’s": "the buyer’s limit and yours", "closest to your limit": "closest to the buyer’s limit",
+      "supplier’s limit": "your own limit", "supplier's limit": "your own limit", "your limits": "the buyer’s limits", "your limit": "buyer’s limit",
+      "your maximum": "the buyer’s maximum", "your minimum": "the buyer’s minimum", "<b>Yours</b>": "<b>Buyer’s</b>", "Theirs ": "Yours ",
+    };
+    const wordsRe = new RegExp(Object.keys(words).join("|"), "g"), sup = html => html.replace(wordsRe, w => words[w]);
+
     function renderGateResult(data) {
-      document.getElementById("gateResultWrap").style.display = "block";
-      const box = document.getElementById("gateBox");
-      box.className = "gate-box " + data.gate_status;
-      const cleared = data.gate_status === "CLEARED_TO_SHIP";
-      document.getElementById("gateTitle").textContent = cleared
-        ? "Cleared to ship"
-        : "Shipment blocked";
-      document.getElementById("gateSub").textContent = cleared
-        ? `Batch ${data.coa.batch_no || "N/A"} (${data.coa.material_name || data.spec.material_name}) complies with Buyer Master Spec ${data.spec.spec_code}. Attach the Gate Pass ID below to your dispatch invoice.`
-        : `Batch ${data.coa.batch_no || "N/A"} failed Buyer Master Spec ${data.spec.spec_code}. Dispatching this lot will result in warehouse rejection and return freight costs.`;
-
-      const passArea = document.getElementById("gatePassArea");
-      passArea.innerHTML = cleared
-        ? `<div class="gate-pass-pill">GATE PASS ID: ${esc(data.gate_pass_id)}</div>`
-        : "";
-
-      const bl = document.getElementById("blockList");
-      if (!cleared && (data.blocking_reasons || []).length) {
-        bl.style.display = "block";
-        bl.innerHTML = data.blocking_reasons.map(r => `<li>${esc(r)}</li>`).join("");
-      } else {
-        bl.style.display = "none";
-      }
-
-      const rows = [];
-      (data.report.iqc_checks || []).forEach(c => {
-        rows.push(`<tr><td><strong>[${esc(c.category)}] ${esc(c.check)}</strong></td><td>${esc(c.expected)}</td><td>${esc(c.observed)}</td><td><span class="badge ${esc(c.status)}">${c.status === "OOT" ? "REVIEW" : esc(c.status)}</span></td><td style="font-size:0.79rem;">${esc(c.note)}</td></tr>`);
-      });
-      (data.report.findings || []).forEach(f => {
-        rows.push(`<tr><td><strong>${esc(f.parameter)}</strong></td><td>${esc(f.internal_spec)}</td><td>${esc(f.coa_result)}</td><td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td><td style="font-size:0.79rem;">${esc(f.reason)}</td></tr>`);
-      });
-      document.getElementById("precheckBody").innerHTML = rows.join("");
+      const $ = id => document.getElementById(id), cleared = data.gate_status === "CLEARED_TO_SHIP", batch = data.coa.batch_no || "without a number", rep = data.report;
+      $("gateResultWrap").style.display = "block";
+      $("gateBox").className = "verdict " + data.gate_status;
+      $("gateTitle").textContent = cleared ? "Cleared to ship" : "Shipment blocked";
+      $("gateSub").textContent = cleared
+        ? ([...rep.findings, ...(rep.iqc_checks || [])].every(x => x.status === "PASS") ? `Batch ${batch} meets the buyer’s specification ${data.spec.spec_code}.` : `Nothing in batch ${batch} fails the buyer’s specification ${data.spec.spec_code}, but some items are open. ${tally(rep)}`) + " Write this gate pass on your dispatch invoice."
+        : `Batch ${batch} does not meet the buyer’s specification ${data.spec.spec_code}. ${tally(rep)}`;
+      $("gatePassArea").innerHTML = cleared ? `<div class="esig-banner" style="display:inline-block; font:600 1.5rem var(--mono); letter-spacing:-0.03em;">${esc(data.gate_pass_id)}</div>` : "";
+      showStage($("stage"), rep, data.spec, true);
+      $("precheckBody").innerHTML = [...(rep.findings || [])].sort(byRank).map(f => lineRow(f, data.spec)).map(sup).join("");
+      $("docSec").style.display = (rep.iqc_checks || []).length ? "block" : "none";
+      $("docBody").innerHTML = [...(rep.iqc_checks || [])].sort(byRank).map(docRow).join("");
+      $("stage").innerHTML = sup($("stage").innerHTML);
+      $("gateBox").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
 
     loadSpecs();

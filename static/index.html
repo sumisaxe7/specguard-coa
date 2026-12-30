@@ -7,173 +7,64 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
-  <style>
-    :root {
-      --bg: #f1f4f1; --card: #ffffff; --card-2: #f7f9f7; --border: #dae1dc; --ink: #0c1a1e;
-      --text: #0f1d20; --text-2: #3c4b4e; --muted: #64757a; --accent: #1238e0; --accent-bg: #e9edfe;
-      --green: #0b7a4b; --green-bg: #e3f4eb; --amber: #9a5400; --amber-bg: #fff1d6; --red: #c8201e; --red-bg: #fdebe9;
-      --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
-      --display: "Bricolage Grotesque", "IBM Plex Sans", -apple-system, sans-serif;
-      --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
-    button, input, select { font-family: inherit; }
-    code { font-family: var(--mono); font-size: 0.92em; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 12px; font: 600 1.06rem/1.3 var(--display); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    label { display: block; font-size: 0.8rem; color: var(--text-2); margin-bottom: 5px; font-weight: 500; }
-    select, input[type="text"], input[type="file"], input[type="number"], input[type="password"] {
-      width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid #c3cdc7; background: #fff; color: var(--text); font-size: 0.9rem;
-    }
-    button { cursor: pointer; border: 1px solid transparent; border-radius: 7px; padding: 10px 16px; font-weight: 600; font-size: 0.88rem; background: var(--accent); color: #fff; }
-    button:hover { background: #0c2bb5; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-ghost { background: #fff; border-color: #c3cdc7; color: var(--text); }
-    .btn-ghost:hover { background: var(--card-2); border-color: var(--ink); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 11px 10px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
-    tbody tr:last-child td { border-bottom: none; }
-    .badge { display: inline-block; padding: 2px 9px; border-radius: 5px; font: 600 0.76rem/1.6 var(--mono); white-space: nowrap; }
-    .badge.PASS, .badge.PREFERRED { background: var(--green-bg); color: var(--green); }
-    .badge.OOS, .badge.HIGH { background: var(--red); color: #fff; }
-    .badge.OOT, .badge.WATCHLIST { background: var(--amber-bg); color: var(--amber); }
-    .badge.MISSING, .badge.REVIEW { background: #e6ebe8; color: var(--text-2); }
-    .status-msg { font-size: 0.86rem; color: var(--accent); margin-top: 10px; min-height: 20px; }
-    .err { color: var(--red); }
-    @media (prefers-reduced-motion: no-preference) { button, .tab-btn, .demo-btn { transition: background 0.15s, border-color 0.15s; } }
-
-    .wrap { min-height: 100vh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
-    .side { background: var(--ink); color: #dfe8e4; padding: 24px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
-    .main { padding: 28px 34px 64px; max-width: 1480px; width: 100%; }
-    .brand { display: flex; align-items: center; gap: 11px; color: #fff; text-decoration: none; padding: 0 8px 24px; }
-    .logo { width: 34px; height: 34px; flex: none; }
-    .brand h1 { margin: 0; font: 700 1.2rem/1.1 var(--display); }
-    .sub { font-size: 0.78rem; color: #93a7a3; margin-top: 2px; }
-    .nav-tabs { display: flex; flex-direction: column; gap: 3px; }
-    .tab-btn { background: transparent; color: #b4c4c0; text-align: left; padding: 10px 12px; font-weight: 500; font-size: 0.92rem; }
-    .tab-btn:hover { background: #16292e; color: #fff; }
-    .tab-btn.active { background: #fff; color: var(--ink); font-weight: 600; }
-    .side-foot { margin-top: auto; padding: 0 8px; font-size: 0.8rem; color: #93a7a3; }
-    .pill-link { display: block; color: #fff; text-decoration: none; border: 1px solid #35494e; border-radius: 7px; padding: 10px 12px; margin-bottom: 12px; font-weight: 500; font-size: 0.86rem; }
-    .pill-link:hover { border-color: #fff; }
-    .tab-pane { display: none; } .tab-pane.active { display: block; }
-    .page-title { margin: 0 0 18px; font: 700 1.7rem/1.15 var(--display); letter-spacing: -0.01em; }
-    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: start; }
-    @media (max-width: 1000px) {
-      .wrap { grid-template-columns: minmax(0, 1fr); align-content: start; } .grid-2 { grid-template-columns: minmax(0, 1fr); }
-      .side { position: static; height: auto; padding: 14px; } .brand { padding-bottom: 12px; } .main { padding: 20px 16px 48px; }
-      .nav-tabs { flex-direction: row; overflow-x: auto; } .tab-btn { white-space: nowrap; } .side-foot { margin-top: 12px; padding: 0; }
-    }
-    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; } .col { flex: 1; min-width: 160px; }
-    .chat-log { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; max-height: 210px; overflow-y: auto; margin-bottom: 10px; font-size: 0.86rem; }
-    .chat-msg { margin-bottom: 8px; padding: 8px 11px; border-radius: 7px; }
-    .chat-msg.user { background: var(--accent-bg); } .chat-msg.ai { background: #fff; border: 1px solid var(--border); }
-    .chip-btn { background: #fff; border-color: var(--border); color: var(--text-2); font-size: 0.8rem; padding: 5px 11px; font-weight: 500; }
-    .chip-btn:hover { background: var(--accent-bg); color: var(--accent); }
-    .draft-banner { background: var(--amber-bg); color: var(--amber); border-radius: 7px; padding: 9px 13px; font-size: 0.86rem; margin-bottom: 12px; }
-    .demo-btn { width: 100%; text-align: left; background: #fff; border-color: var(--border); color: var(--text); padding: 12px 14px; margin-bottom: 8px; }
-    .demo-btn:hover { background: var(--accent-bg); border-color: var(--accent); }
-    .demo-title { font-weight: 600; font-size: 0.92rem; } .demo-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; font-weight: 400; }
-    .verdict { border-radius: 10px; padding: 22px 24px; margin-bottom: 16px; color: #fff; }
-    .verdict.RED { background: var(--red); } .verdict.AMBER { background: var(--amber); } .verdict.GREEN { background: var(--green); }
-    .verdict-title { font: 700 1.75rem/1.15 var(--display); letter-spacing: -0.01em; }
-    #verdictSummary { font-size: 0.95rem; margin-top: 5px; }
-    .verdict button { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.5); color: #fff; }
-    .verdict button:hover, .verdict .btn-solid { background: #fff; color: var(--ink); }
-    .esig-banner { margin-top: 14px; padding: 10px 13px; border-radius: 7px; background: #fff; color: var(--ink); font-size: 0.86rem; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
-    .kpi { padding: 14px 18px; border-right: 1px solid var(--border); } .kpi:last-child { border-right: none; }
-    .kpi .k-lbl { font-size: 0.8rem; color: var(--muted); } .kpi .k-val { font: 700 1.7rem/1.2 var(--display); }
-    .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; padding: 2px 2px 16px; font-size: 0.9rem; }
-    .meta-bar strong { color: var(--muted); display: block; font-size: 0.78rem; font-weight: 500; }
-    pre.code-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; white-space: pre-wrap; font: 0.82rem/1.55 var(--mono); margin: 8px 0 0; max-height: 360px; overflow: auto; }
-    .trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-top: 10px; }
-    .drawer { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-    .decl-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-    .decl-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; margin: 0; cursor: pointer; }
-    .score-bar-bg { width: 92px; height: 8px; background: #e6ebe8; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; } .score-bar-fill { height: 100%; }
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(12,26,30,0.55); z-index: 100; align-items: center; justify-content: center; padding: 16px; } .modal-bg.open { display: flex; }
-    .modal-box { background: #fff; border-radius: 12px; padding: 24px 26px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
-    .modal-box h3 { margin: 0 0 8px; font: 700 1.25rem/1.2 var(--display); }
-    /* Result gauge: green = your limit, hatched = allowed by the vendor but not by you */
-    .gauge { position: relative; width: 170px; height: 12px; margin: 5px 0 3px; background: #e6ebe8; border-radius: 3px; }
-    .gauge i { position: absolute; top: 0; bottom: 0; }
-    .gauge .ok { background: #a9dcc2; } .gauge .gap { background: repeating-linear-gradient(135deg, #f0a19d 0 4px, #fbdcda 4px 8px); }
-    .gauge .dot { width: 4px; top: -5px; bottom: -5px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
-    .gauge.OOS .dot { background: var(--red); } .gauge.OOT .dot { background: #d97b00; }
-  </style>
+  <link rel="stylesheet" href="/static/ui.css" />
 </head>
 <body>
-  <div class="wrap">
-    <aside class="side">
-      <a href="#workbench" class="brand" onclick="switchTab('workbench'); return false;" title="Return to the workbench">
-        <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div><h1>SpecGuard AI</h1><div class="sub">Incoming quality control</div></div>
-      </a>
-      <nav class="nav-tabs">
-        <button class="tab-btn active" data-tab="workbench" onclick="switchTab('workbench')">Workbench</button>
-        <button class="tab-btn" data-tab="specs" onclick="switchTab('specs')">Master Spec Studio</button>
-        <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">Supplier scorecards</button>
-        <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">Audit trail</button>
-      </nav>
-      <div class="side-foot">
-        <a href="/supplier" target="_blank" class="pill-link">Open the supplier portal</a>
-        Designed around 21 CFR Part 11 and ALCOA+
-      </div>
-    </aside>
-    <main class="main">
+  <header class="top"><div class="in">
+    <a href="#workbench" class="brand" onclick="switchTab('workbench'); return false;"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>SpecGuard AI</a>
+    <nav class="nav-tabs" aria-label="Main">
+      <button class="tab-btn active" data-tab="workbench" onclick="switchTab('workbench')">Check a lot</button>
+      <button class="tab-btn" data-tab="chases" onclick="switchTab('chases')">Vendor chases<span id="chasesNavCount" class="nav-count"></span></button>
+      <button class="tab-btn" data-tab="specs" onclick="switchTab('specs')">Specifications</button>
+      <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">Suppliers</button>
+      <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">Audit trail</button>
+    </nav>
+    <a href="/supplier" target="_blank" class="top-link">Supplier portal</a>
+  </div></header>
+  <main>
 
     <!-- TAB 1: INCOMING IQC WORKBENCH -->
     <div id="tab-workbench" class="tab-pane active">
-      <h2 class="page-title">Check an incoming lot</h2>
-      <div class="grid-2">
-        <div class="card">
-          <h2>
-            <span>Supplier certificate</span>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn-ghost" onclick="toggleDrawer('iqcDrawer')" style="padding:4px 10px; font-size:0.75rem;">PO, SDS and declarations</button>
-              <button class="btn-ghost" onclick="toggleDrawer('specDrawer')" style="padding:4px 10px; font-size:0.75rem;">Edit master spec</button>
-            </div>
-          </h2>
-          <div class="row">
-            <div class="col">
-              <label for="specSelect">Your master specification</label>
+      <section class="hero" style="--shot:url(/static/dock.jpg)"><div class="in">
+        <div>
+          <h1>The certificate says “complies”. With whose specification?</h1>
+          <p class="lead">Hand over a supplier’s certificate of analysis. SpecGuard checks every line against your limits, not theirs.</p>
+        </div>
+        <div class="sheet">
+          <label class="drop" id="coaDrop"><input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" aria-label="Supplier certificate, PDF or scan" /><div><b>Drop the certificate here</b><br/><span>PDF, scan or photo. Or click to choose a file.</span></div></label>
+          <div class="row" style="margin-top:18px;">
+            <div class="col" style="flex:1.25;">
+              <label for="specSelect">Check it against</label>
               <select id="specSelect" onchange="renderSpecEditor()"></select>
             </div>
-            <div class="col" style="max-width:190px;">
-              <label for="reviewerInput">QA reviewer</label>
+            <div class="col">
+              <label for="reviewerInput">Reviewed by</label>
               <input id="reviewerInput" type="text" value="Sumit Saxena (QA)" />
             </div>
           </div>
-          <div class="row" style="margin-top:10px;">
-            <div class="col">
-              <label for="coaFile">Supplier CoA (PDF or scan, any format)</label>
-              <input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" />
-            </div>
-            <div>
-              <button id="verifyBtn" onclick="verifyUploadedCoA()">Check this certificate</button>
-            </div>
+          <button id="verifyBtn" class="btn-wide" onclick="verifyUploadedCoA()">Check this certificate</button>
+          <label class="trust-toggle"><input id="ephemeralToggle" type="checkbox" checked /> Zero-retention mode — auto-delete uploaded PDF right after check</label>
+          <div id="statusMsg" class="status-msg" role="status"></div>
+          <div style="display:flex; gap:4px 24px; flex-wrap:wrap; margin-top:12px;">
+            <button class="btn-text" onclick="toggleDrawer('iqcDrawer')">Add shipment documents</button>
+            <button class="btn-text" onclick="toggleDrawer('specDrawer')">Adjust your limits</button>
           </div>
-          <div id="statusMsg" class="status-msg"></div>
 
           <!-- MULTI-DOC IQC BUNDLE DRAWER -->
           <div id="iqcDrawer" class="drawer">
-            <div style="font-size:0.82rem; font-weight:700; color:#1238e0; margin-bottom:8px;">Optional Multi-Document IQC Bundle (PO, Packing List, SDS &amp; Regulatory Declarations)</div>
+            
             <div class="row">
               <div class="col"><label>PO Number</label><input id="iqcPoNo" type="text" placeholder="e.g. PO-2026-4418" /></div>
               <div class="col"><label>Packing List Batch No.</label><input id="iqcBatch" type="text" placeholder="Matches CoA batch" /></div>
-              <div class="col" style="max-width:115px;"><label>PO Qty (kg)</label><input id="iqcPoQty" type="number" step="any" placeholder="500" /></div>
-              <div class="col" style="max-width:115px;"><label>Recv Qty (kg)</label><input id="iqcRecvQty" type="number" step="any" placeholder="500" /></div>
+              <div class="col"><label>PO Qty (kg)</label><input id="iqcPoQty" type="number" step="any" placeholder="500" /></div>
+              <div class="col"><label>Recv Qty (kg)</label><input id="iqcRecvQty" type="number" step="any" placeholder="500" /></div>
             </div>
             <div class="row" style="margin-top:8px;">
               <div class="col"><label>SDS Storage Temp</label><input id="iqcSdsTemp" type="text" placeholder="e.g. 15°C – 25°C Dry Store" /></div>
               <div class="col"><label>SDS Hazard / GHS Codes</label><input id="iqcSdsHaz" type="text" placeholder="e.g. GHS07 Irritant / Non-Hazardous" /></div>
             </div>
             <div style="margin-top:8px;">
-              <label>Attached Regulatory Declarations (checked against Master Spec requirements)</label>
+              <label>Declarations that came with the lot</label>
               <div class="decl-grid" id="declCheckboxes">
                 <label class="decl-chip"><input type="checkbox" value="BSE/TSE-Free" checked /> BSE/TSE-Free</label>
                 <label class="decl-chip"><input type="checkbox" value="Nitrosamine Risk Assessment" checked /> Nitrosamine</label>
@@ -189,124 +80,96 @@
           <!-- LIVE EDITABLE MASTER SPEC DRAWER -->
           <div id="specDrawer" class="drawer">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong style="font-size:0.83rem; color:#0f1d20;">Internal Master Spec Thresholds (Live Editable)</strong>
-              <button class="btn-solid" onclick="saveCurrentSpec()" style="padding:5px 12px; font-size:0.77rem;">Save limits</button>
+              <strong>Your limits for this material</strong>
+              <button class="btn-solid" onclick="saveCurrentSpec()" style="padding:8px 14px; font-size:0.94rem;">Save limits</button>
             </div>
-            <div style="overflow-x:auto;">
+            <div class="scroll">
               <table>
                 <thead><tr><th>Parameter</th><th>Min</th><th>Max</th><th>Unit</th></tr></thead>
                 <tbody id="specParamsBody"></tbody>
               </table>
             </div>
           </div>
-        </div>
-
-        <div class="card">
-          <h2>Or try a sample lot</h2>
-          <div style="font-size:0.77rem; color:var(--muted); margin-bottom:10px;">
-            Three sample cases. One click each, no upload needed.
-          </div>
-          <div id="demoButtonsWrap">Loading demos...</div>
-        </div>
-      </div>
+                </div>
+      </div></section>
 
       <!-- VERIFICATION RESULTS -->
       <div id="resultsSection" style="display:none;">
-        <div id="verdictBanner" class="verdict">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <div id="verdictTitle" class="verdict-title"></div>
-              <div id="verdictSummary" style="font-size:0.86rem; "></div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn-solid" onclick="openESignModal()">Sign electronically</button>
-              <button class="btn-solid" onclick="openErpModal()">Export for SAP QM</button>
-              <button class="btn-solid" onclick="printQaSheet()">Print QA report</button>
-              <button class="btn-ghost" onclick="exportCsv()">CSV</button>
-            </div>
+        <section id="verdictBanner" class="verdict"><div class="in">
+          <h2 id="verdictTitle"></h2>
+          <p id="verdictSummary"></p>
+          <div class="acts">
+            <button id="chaseVendorBtn" onclick="openChaseModal()" style="display:none;">Chase supplier</button>
+            <button onclick="openESignModal()">Sign the decision</button>
+            <button onclick="printQaSheet()">Print QA report</button>
+            <button onclick="openErpModal()">Export for SAP QM</button>
+            <button onclick="exportCsv()">Download CSV</button>
           </div>
           <div id="esigReceiptBanner" class="esig-banner" style="display:none;"></div>
-        </div>
-
-        <div id="coaMetaBar" class="meta-bar"></div>
-        <div class="kpis" id="kpiWrap"></div>
-
-        <!-- PARAMETER VERIFICATION TABLE -->
-        <div class="card">
-          <h2>
-            <span>Certificate results against your specification</span>
-            <span id="auditBadge" style="font-size:0.75rem; color:var(--muted); font-weight:500;"></span>
-          </h2>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Parameter</th>
-                  <th>Your limit</th>
-                  <th>Vendor limit</th>
-                  <th>Result</th>
-                  <th>Where it lands</th>
-                  <th>Vendor says</th>
-                  <th>Verdict</th>
-                  <th>Why</th>
-                </tr>
-              </thead>
-              <tbody id="findingsBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- MULTI-DOC IQC BUNDLE TABLE -->
-        <div id="iqcBundleCard" class="card" style="display:none;">
-          <h2>
-            <span>Shipment documents</span>
-          </h2>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr><th>Category</th><th>IQC Policy Check</th><th>Buyer Requirement</th><th>Shipment Observed</th><th>Status</th><th>Audit Diagnostic</th></tr>
-              </thead>
-              <tbody id="iqcChecksBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div id="trendSection" class="card" style="display:none;">
-          <h2>Trend across recent batches</h2>
-          <div id="trendGrid" class="trend-grid"></div>
-        </div>
-
-        <div id="rejectionCard" class="card" style="display:none; border-color:var(--red);">
-          <h2>
-            <span style="color:#c8201e;">Draft notice to the supplier</span>
-            <button class="btn-ghost" onclick="copyRejectionEmail()" style="padding:5px 12px; font-size:0.77rem;">Copy notice</button>
-          </h2>
-          <pre id="rejectionEmailPre" class="code-box"></pre>
+        </div></section>
+        <section id="stage" class="stage"><div class="in"></div></section>
+        <div class="in">
+          <div id="coaMetaBar" class="meta-bar"></div>
+          <section class="sec">
+            <div class="sec-h"><h2>Every line, against your limits</h2><small id="auditBadge"></small></div>
+            <div id="findingsBody" class="lines"></div>
+          </section>
+          <section id="iqcBundleCard" class="sec" style="display:none;">
+            <div class="sec-h"><h2>Documents that came with it</h2></div>
+            <div id="iqcChecksBody" class="docs"></div>
+          </section>
+          <section id="trendSection" class="sec" style="display:none;">
+            <div class="sec-h"><h2>How recent batches are moving</h2></div>
+            <div id="trendGrid" class="trend-grid"></div>
+          </section>
+          <section id="rejectionCard" class="sec" style="display:none;">
+            <details class="notice"><summary>Draft notice to the supplier</summary>
+              <pre id="rejectionEmailPre" class="code-box"></pre>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button onclick="openChaseModal()">Track &amp; send vendor chase</button>
+                <button class="btn-ghost" onclick="copyRejectionEmail(this)">Copy notice</button>
+              </div>
+            </details>
+          </section>
         </div>
       </div>
+
+      <section class="in sec">
+        <h2>No certificate to hand? Open a sample lot</h2>
+        <div id="demoButtonsWrap" class="lots"></div>
+      </section>
     </div>
 
+    <!-- TAB 1A: VENDOR CHASES & FOLLOW-UP TRACKER -->
+    <div id="tab-chases" class="tab-pane"><div class="in page">
+      <h1 class="page-title" style="margin-bottom:12px;">Vendor follow-ups, inside one system</h1>
+      <p style="max-width:48em; margin:0 0 28px; color:var(--text-2); font-size:1.12rem;">Every failed CoA, looser vendor spec, or missing declaration becomes a tracked case with SLA aging and a zero-login upload link for the supplier. Revised CoAs auto-diff on arrival.</p>
+      <div class="kpi-strip" id="chasesKpiStrip">
+        <div class="kpi-box warn"><span>Waiting on vendor</span><strong id="kpiOpen">0</strong></div>
+        <div class="kpi-box blue"><span>Revised CoA ready</span><strong id="kpiRevised">0</strong></div>
+        <div class="kpi-box bad"><span>Overdue (&gt;SLA)</span><strong id="kpiOverdue">0</strong></div>
+        <div class="kpi-box good"><span>Resolved</span><strong id="kpiResolved">0</strong></div>
+      </div>
+      <div class="filter-bar" id="chaseFilterBar">
+        <button class="chip-btn active" data-filter="all" onclick="setChaseFilter('all')">All cases</button>
+        <button class="chip-btn" data-filter="open" onclick="setChaseFilter('open')">Waiting on vendor</button>
+        <button class="chip-btn" data-filter="revised_received" onclick="setChaseFilter('revised_received')">Revised CoA received</button>
+        <button class="chip-btn" data-filter="resolved" onclick="setChaseFilter('resolved')">Resolved</button>
+      </div>
+      <div id="chasesListBody" class="lines"></div>
+    </div></div>
+
     <!-- TAB 1B: MASTER SPEC STUDIO (RMS UPLOAD & AI CHAT) -->
-    <div id="tab-specs" class="tab-pane">
-      <h2 class="page-title">Master Spec Studio</h2>
+    <div id="tab-specs" class="tab-pane"><div class="in page">
+      <h1 class="page-title">Your specifications</h1>
       <div class="grid-2">
         <div class="card">
           <h2>Upload a specification you already have</h2>
-          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
-            Upload any existing plant RMS document (<code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, <code>.csv</code>, or scan). SpecGuard converts it into structured pass/fail rules for QA approval.
-          </div>
-          <div class="row" style="margin-bottom:10px;">
+          <label class="drop small"><input id="rmsFile" type="file" accept=".pdf,.docx,.xlsx,.csv,.txt,application/pdf,image/*" aria-label="Specification file" /><div><b>Drop your specification here</b><br/><span>PDF, Word, Excel, CSV or scan</span></div></label>
+          <button id="ingestRmsBtn" onclick="ingestRmsFile()" style="margin:14px 0 20px;">Draft rules from this file</button>
+          <div class="row" style="padding-top:20px; border-top:1px solid var(--border);">
             <div class="col">
-              <label for="rmsFile">Buyer RMS File (PDF / Word / Excel / CSV / Image)</label>
-              <input id="rmsFile" type="file" accept=".pdf,.docx,.xlsx,.csv,.txt,application/pdf,image/*" />
-            </div>
-            <div>
-              <button id="ingestRmsBtn" onclick="ingestRmsFile()">Draft rules</button>
-            </div>
-          </div>
-          <div class="row" style="padding-top:10px; border-top:1px solid var(--border);">
-            <div class="col">
-              <label for="studioSpecSelect">Or Load Existing Master Spec into Draft Editor</label>
+              <label for="studioSpecSelect">Or open one you have saved</label>
               <select id="studioSpecSelect" onchange="loadSpecIntoStudio(this.value)"></select>
             </div>
             <div>
@@ -324,7 +187,7 @@
             <button class="chip-btn" onclick="useSpecPrompt('Add Residual Solvents (Methanol) NMT 3000 ppm and pH 5.5 - 7.0')">Add Residual Solvents</button>
           </div>
           <div id="specChatLog" class="chat-log">
-            <div class="chat-msg ai"><strong>Spec Assistant:</strong> Ask me to create a new Raw Material Specification from scratch or modify the active draft below. Every change stays in Draft until you click <em>Approve &amp; Save</em>.</div>
+            <div class="chat-msg ai"><strong>Spec Assistant:</strong> Describe a new specification, or a change to the one below. It stays a draft until you click <em>Approve and save</em>.</div>
           </div>
           <div class="row">
             <div class="col">
@@ -342,12 +205,12 @@
         <h2>
           <span>Review the rules</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="addStudioParamRow()" style="padding:5px 11px; font-size:0.77rem;">Add parameter</button>
-            <button class="btn-solid" onclick="approveStudioSpec()" style="padding:6px 14px; font-size:0.8rem;">Approve and save</button>
+            <button class="btn-ghost" onclick="addStudioParamRow()" style="padding:9px 15px;">Add a line</button>
+            <button class="btn-solid" onclick="approveStudioSpec()" style="padding:9px 17px;">Approve and save</button>
           </div>
         </h2>
         <div id="studioDraftBanner" class="draft-banner" style="display:none;">
-          <strong>Draft.</strong> Review the AI-extracted or chat-edited rules below. Nothing is live until QA clicks <strong>Approve &amp; Save Master Spec</strong>.
+          <strong>Draft.</strong> Check each rule below. Nothing is used until QA clicks <strong>Approve and save</strong>.
         </div>
         <div class="row" style="margin-bottom:10px;">
           <div class="col"><label>Material Name</label><input id="stMatName" type="text" /></div>
@@ -361,7 +224,7 @@
           <div class="col"><label>Storage Temp / Warehouse SOP</label><input id="stStorage" type="text" /></div>
           <div class="col"><label>Mandatory Declarations (comma-sep)</label><input id="stDecls" type="text" placeholder="BSE/TSE-Free, Nitrosamine" /></div>
         </div>
-        <div style="overflow-x:auto;">
+        <div class="scroll">
           <table>
             <thead>
               <tr>
@@ -377,84 +240,48 @@
           </table>
         </div>
       </div>
-    </div>
+    </div></div>
 
     <!-- TAB 2: SUPPLIER SCORECARDS -->
-    <div id="tab-scorecards" class="tab-pane">
-      <h2 class="page-title">Supplier scorecards</h2>
-      <div class="card">
-        <h2>
-          <span>Quality ranking</span>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="loadScorecards()" style="padding:4px 10px; font-size:0.76rem;">Refresh Scorecards</button>
-          </div>
-        </h2>
-        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
-          Automatically computed from every verified incoming CoA and Supplier Portal pre-check. Suppliers with rising OOT drift or OOS failures drop to Watchlist / High Risk automatically.
-        </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Supplier</th>
-                <th>Materials Supplied</th>
-                <th>Batches</th>
-                <th>Pass Rate</th>
-                <th>OOS Failures</th>
-                <th>OOT Drift Alerts</th>
-                <th>Quality Score (0–100)</th>
-                <th>Risk Tier</th>
-                <th>Last Checked</th>
-              </tr>
-            </thead>
-            <tbody id="scorecardsBody"><tr><td colspan="9" style="color:var(--muted);">Loading scorecards...</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    <div id="tab-scorecards" class="tab-pane"><div class="in page">
+      <h1 class="page-title" style="margin-bottom:12px;">Who to trust, who to watch</h1>
+      <p style="max-width:46em; margin:0 0 30px; color:var(--text-2); font-size:1.15rem;">Each supplier’s score comes from the lots you have checked and the batches they pre-check themselves. Failures and rising trends pull it down.</p>
+      <div id="scorecardsBody" class="lines"></div>
+    </div></div>
 
     <!-- TAB 3: ALCOA+ AUDIT TRAIL -->
-    <div id="tab-audit" class="tab-pane">
-      <h2 class="page-title">Audit trail</h2>
-      <div class="card">
-        <h2>
-          <span>Verifications and electronic signatures</span>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" onclick="loadAuditLog()" style="padding:4px 10px; font-size:0.76rem;">Refresh</button>
-          </div>
-        </h2>
-        <div style="overflow-x:auto;">
+    <div id="tab-audit" class="tab-pane"><div class="in page">
+      <h1 class="page-title">Every decision, on record</h1>
+        <div class="scroll">
           <table>
             <thead>
               <tr>
                 <th>Audit ID</th>
-                <th>Timestamp (IST)</th>
+                <th>Time (IST)</th>
                 <th>Material / Batch</th>
                 <th>Supplier</th>
-                <th>Doc SHA-256</th>
+                <th>Document fingerprint</th>
                 <th>Verdict</th>
-                <th>21 CFR Part 11 E-Sign</th>
+                <th>Signature</th>
               </tr>
             </thead>
             <tbody id="auditBody"><tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr></tbody>
           </table>
         </div>
-      </div>
-    </div>
-    </main>
-  </div>
-
+    </div></div>
+  </main>
+  <footer class="foot"><div class="in">SpecGuard AI. Designed around 21 CFR Part 11 and ALCOA+. It supports your QA team and does not replace lab testing.</div></footer>
   <!-- 21 CFR PART 11 E-SIGN MODAL -->
   <div id="esignModal" class="modal-bg">
     <div class="modal-box">
       <h3>Sign this record</h3>
-      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+      <div style="color:var(--muted); margin-bottom:18px;">
         Adds a SHA-256 electronic signature to audit record <code id="esignAuditIdDisplay">—</code> in the audit trail.
       </div>
       <div class="row" style="margin-bottom:10px;">
         <div class="col"><label>Authorized Signer Name</label><input id="esignName" type="text" value="Sumit Saxena" /></div>
         <div class="col">
-          <label>Role (RBAC)</label>
+          <label>Role</label>
           <select id="esignRole">
             <option>QA Head / Authorized Signatory</option>
             <option>QA Reviewer / Chemist</option>
@@ -482,34 +309,101 @@
     </div>
   </div>
 
+  <!-- VENDOR CHASE COMPOSER MODAL -->
+  <div id="chaseModal" class="modal-bg">
+    <div class="modal-box" style="max-width:700px;">
+      <h3>Chase supplier &amp; track follow-up</h3>
+      <div id="chaseModalSub" style="color:var(--muted); margin-bottom:16px;">Logs an open vendor chase with SLA aging and generates a zero-login upload link for the supplier.</div>
+      <div class="row" style="margin-bottom:12px;">
+        <div class="col"><label>Supplier Email</label><input id="chaseEmail" type="text" placeholder="qa@supplier.com" /></div>
+        <div class="col"><label>Supplier WhatsApp / Phone</label><input id="chasePhone" type="text" placeholder="+91 98200 00000" /></div>
+        <div class="col" style="max-width:130px;">
+          <label>Response SLA</label>
+          <select id="chaseDueHours">
+            <option value="24">24 hours</option>
+            <option value="48" selected>48 hours</option>
+            <option value="72">72 hours</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button class="chip-btn active" id="tabBtnEmail" onclick="switchChasePreview('email')">Email draft</button>
+        <button class="chip-btn" id="tabBtnWa" onclick="switchChasePreview('whatsapp')">WhatsApp draft</button>
+      </div>
+      <div id="chaseEmailWrap">
+        <label>Subject</label>
+        <input id="chaseSubjectInput" type="text" style="margin-bottom:10px;" />
+        <label>Message (zero-login upload link is appended automatically on save)</label>
+        <textarea id="chaseEmailBody" rows="8"></textarea>
+      </div>
+      <div id="chaseWaWrap" style="display:none;">
+        <label>WhatsApp message (zero-login upload link is appended automatically on save)</label>
+        <textarea id="chaseWaBody" rows="8"></textarea>
+      </div>
+      <div id="chaseCreatedBox" class="magic-box" style="display:none;">
+        <strong>Vendor chase logged: <span id="chaseCreatedId"></span></strong>
+        <div style="font-size:0.92rem; margin-top:4px;">Zero-login supplier upload link (embedded in email &amp; WhatsApp drafts):</div>
+        <code id="chaseCreatedUrl"></code>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-small" onclick="copyChaseCreatedUrl(this)">Copy vendor link</button>
+          <a id="chaseOpenVendorLink" href="#" target="_blank" class="btn-ghost" style="padding:8px 13px; font-size:0.92rem; text-decoration:none; border-radius:8px; border:1px solid #aebbb5; font-weight:600;">Open as vendor ↗</a>
+          <button class="btn-ghost btn-small" onclick="closeModal('chaseModal'); switchTab('chases');">View in Vendor chases</button>
+        </div>
+      </div>
+      <div id="chaseErr" class="status-msg err"></div>
+      <div id="chaseActionRow" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:16px;">
+        <button class="btn-ghost" onclick="closeModal('chaseModal')">Cancel</button>
+        <button class="btn-ghost" onclick="submitCreateChase('whatsapp')">Log &amp; copy WhatsApp</button>
+        <button class="btn-solid" onclick="submitCreateChase('email')">Log &amp; open Email</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPLOAD REVISED COA MODAL (FROM VENDOR CHASES TAB) -->
+  <div id="revisedModal" class="modal-bg">
+    <div class="modal-box" style="max-width:600px;">
+      <h3>Upload revised CoA &amp; re-verify</h3>
+      <div id="revisedModalSub" style="color:var(--muted); margin-bottom:16px;"></div>
+      <label class="drop small" id="revDrop"><input id="revFile" type="file" accept="application/pdf,.pdf,image/*" aria-label="Revised CoA PDF or scan" /><div><b>Drop revised certificate here</b><br/><span>PDF, scan or photo</span></div></label>
+      <div id="revStatus" class="status-msg"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px;">
+        <button class="btn-ghost" onclick="submitRevisedFromModal(true)">Simulate clean revised CoA (demo)</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" onclick="closeModal('revisedModal')">Cancel</button>
+          <button id="revSubmitBtn" class="btn-solid" onclick="submitRevisedFromModal(false)">Re-verify upload</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- SAP QM / LIMS EXPORT MODAL -->
   <div id="erpModal" class="modal-bg">
     <div class="modal-box" style="max-width:660px;">
       <h3>SAP QM and LIMS export</h3>
-      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+      <div style="color:var(--muted);">
         Integration-ready JSON payload for SAP QM Usage Decision, Oracle Fusion, Veeva Vault, or LabWare LIMS webhook ingestion.
       </div>
       <pre id="erpJsonPre" class="code-box"></pre>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
         <button class="btn-ghost" onclick="closeModal('erpModal')">Close</button>
-        <button class="btn-ghost" onclick="copyErpJson()">Copy JSON</button>
+        <button class="btn-ghost" onclick="copyErpJson(this)">Copy JSON</button>
         <button class="btn-solid" onclick="downloadErpJson()">Download .json</button>
       </div>
     </div>
   </div>
 
+  <script src="/static/ui.js"></script>
   <script>
     let allSpecs = [];
     let lastPayload = null;
     let pendingESignAuditId = null;
     let studioDraftSpec = null;
-
-    function esc(s) {
-      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    }
+    let allChases = [];
+    let activeChaseFilter = "all";
+    let pendingRevisedCaseId = null;
 
     function switchTab(name, updateHash = true) {
-      const valid = ["workbench", "specs", "scorecards", "audit"];
+      const valid = ["workbench", "chases", "specs", "scorecards", "audit"];
       const target = valid.includes(name) ? name : "workbench";
       document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
@@ -517,7 +411,8 @@
       if (updateHash && window.location.hash !== "#" + target) {
         window.history.pushState(null, "", "#" + target);
       }
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
+      if (target === "chases") loadChases();
       if (target === "scorecards") loadScorecards();
       if (target === "audit") loadAuditLog();
       if (target === "specs" && !studioDraftSpec && allSpecs.length) loadSpecIntoStudio(allSpecs[0].spec_id);
@@ -540,6 +435,7 @@
     async function init() {
       await loadSpecs();
       await loadDemos();
+      await loadChases();
       await loadAuditLog();
       await loadScorecards();
       const initialTab = (window.location.hash || "#workbench").replace("#", "");
@@ -606,7 +502,7 @@
           <td><input type="number" step="any" class="st-max" value="${p.max_val ?? ""}" placeholder="—" /></td>
           <td><input type="text" class="st-unit" value="${esc(p.unit || "")}" /></td>
           <td><input type="text" class="st-txt" value="${esc(p.expected_text || "")}" placeholder="e.g. white powder" /></td>
-          <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#c8201e;">✕</button></td>
+          <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; color:#c8201e;">✕</button></td>
         </tr>
       `).join("");
     }
@@ -620,7 +516,7 @@
         <td><input type="number" step="any" class="st-max" placeholder="10" /></td>
         <td><input type="text" class="st-unit" placeholder="ppm" /></td>
         <td><input type="text" class="st-txt" placeholder="Optional text rule" /></td>
-        <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; font-size:0.74rem; color:#c8201e;">✕</button></td>
+        <td><button class="btn-ghost" onclick="this.closest('tr').remove()" style="padding:4px 8px; color:#c8201e;">✕</button></td>
       `;
       tbody.appendChild(tr);
       document.getElementById("studioDraftBanner").style.display = "block";
@@ -670,12 +566,7 @@
       btn.disabled = true;
       st.textContent = `Parsing ${fi.files[0].name} into structured pass/fail rules...`;
       try {
-        const b64 = await new Promise((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(r.result);
-          r.onerror = reject;
-          r.readAsDataURL(fi.files[0]);
-        });
+        const b64 = await readFile(fi.files[0]);
         const res = await fetch("/v1/specs/ingest", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -790,12 +681,16 @@
     async function loadDemos() {
       const data = await (await fetch("/v1/demos")).json();
       const wrap = document.getElementById("demoButtonsWrap");
-      wrap.innerHTML = (data.demos || []).map(d => `
-        <button class="demo-btn" onclick="runDemo('${esc(d.demo_id)}', '${esc(d.spec_id)}')">
-          <div class="demo-title">${esc(d.title)}</div>
-          <div class="demo-sub">${esc(d.subtitle)}</div>
-        </button>
-      `).join("");
+      // What each built-in sample shows; an unknown one falls back to its own title
+      const show = {
+        paracetamol_vendor_trap: ["Paracetamol", "0.68%", "bad", "The supplier says complies. Your moisture limit is 0.5%."],
+        ipa_unit_conversion_trap: ["Isopropyl alcohol", "25 ppm", "bad", "Printed as 0.0025%. Your residue limit is 20 ppm."],
+        mcc_clean_release: ["Microcrystalline cellulose", "6 of 6", "good", "Every line and every document in order."],
+      };
+      wrap.innerHTML = (data.demos || []).map(d => {
+        const [name, big, cls, text] = show[d.demo_id] || [d.title, "", "", d.subtitle];
+        return `<button class="lot" onclick="runDemo('${esc(d.demo_id)}', '${esc(d.spec_id)}')"><b>${esc(name)}</b><span class="big ${cls}">${esc(big)}</span><span>${esc(text)}</span><span class="go">Open this lot</span></button>`;
+      }).join("");
     }
 
     function collectIqcBundle() {
@@ -823,14 +718,14 @@
       document.getElementById("specSelect").value = specId;
       renderSpecEditor();
       const st = document.getElementById("statusMsg");
-      st.textContent = "Running deterministic Master Spec + Multi-Doc IQC + OOT verification...";
+      st.textContent = "Checking this lot…";
       try {
         const rev = encodeURIComponent(document.getElementById("reviewerInput").value.trim() || "QA Reviewer");
         const res = await fetch(`/v1/verify-demo/${encodeURIComponent(demoId)}?spec_id=${encodeURIComponent(specId)}&reviewer_name=${rev}`, { method: "POST" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Demo failed");
         st.textContent = "";
-        renderResults(data);
+        renderResults(data, true);
         loadAuditLog();
         loadScorecards();
       } catch (e) {
@@ -843,19 +738,16 @@
       const st = document.getElementById("statusMsg");
       const btn = document.getElementById("verifyBtn");
       if (!fileInput.files || !fileInput.files.length) {
-        st.innerHTML = "<span class='err'>Please select a Supplier CoA PDF or image first (or click a Live Demo Case on the right).</span>";
+        st.innerHTML = "<span class='err'>Choose a certificate first, or open a sample lot below.</span>";
         return;
       }
       const f = fileInput.files[0];
       btn.disabled = true;
-      st.textContent = `Extracting parameters from ${f.name} and running Multi-Doc IQC verification...`;
+      const drop = document.getElementById("coaDrop");
+      drop.classList.add("reading");
+      st.textContent = "Reading the certificate. This usually takes about ten seconds.";
       try {
-        const b64 = await new Promise((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(r.result);
-          r.onerror = reject;
-          r.readAsDataURL(f);
-        });
+        const b64 = await readFile(f);
         const res = await fetch("/v1/verify-upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -865,24 +757,24 @@
             filename: f.name,
             reviewer_name: document.getElementById("reviewerInput").value.trim() || "QA Reviewer",
             iqc_bundle: collectIqcBundle(),
+            ephemeral_mode: !!document.getElementById("ephemeralToggle")?.checked,
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
-        st.innerHTML = data.cached
-          ? "<span style='color:#0b7a4b;'>Instant cache hit — verified against current Master Spec &amp; IQC rules.</span>"
-          : "<span style='color:#0b7a4b;'>Supplier CoA extracted &amp; verified against internal Master Spec.</span>";
-        renderResults(data);
+        st.textContent = "";
+        renderResults(data, true);
         loadAuditLog();
         loadScorecards();
       } catch (e) {
         st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
       } finally {
+        drop.classList.remove("reading");
         btn.disabled = false;
       }
     }
 
-    function renderResults(data) {
+    function renderResults(data, play = false) {
       lastPayload = data;
       document.getElementById("resultsSection").style.display = "block";
       const rep = data.report;
@@ -892,68 +784,36 @@
 
       const vb = document.getElementById("verdictBanner");
       vb.className = `verdict ${rep.verdict_code}`;
-      document.getElementById("verdictTitle").textContent = rep.verdict;
-      document.getElementById("verdictSummary").textContent = rep.summary;
+      document.getElementById("verdictTitle").textContent = { RED: "Quarantine this lot", GREEN: "Ready to release", AMBER: "Hold for review" }[rep.verdict_code] || rep.verdict;
+      document.getElementById("verdictSummary").textContent = tally(rep);
+      showStage(document.getElementById("stage"), rep, spec, play);
+      if (play) vb.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
       const esigEl = document.getElementById("esigReceiptBanner");
       if (aud.e_signature && aud.e_signature.signature_hash) {
         const es = aud.e_signature;
         esigEl.style.display = "block";
-        esigEl.innerHTML = `<strong>21 CFR Part 11 Electronically Signed</strong> by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>`;
+        esigEl.innerHTML = `<strong>Signed by ${esc(es.signed_by)}</strong>, ${esc(es.signer_role)}, ${esc(es.signed_at_ist)}<br/>${esc(es.meaning)}<br/><code>${esc(es.signature_hash)}</code>`;
       } else {
         esigEl.style.display = "none";
       }
 
-      document.getElementById("coaMetaBar").innerHTML = `
-        <div><strong>Material</strong>${esc(coa.material_name || spec.material_name || "—")}</div>
-        <div><strong>Supplier</strong>${esc(coa.supplier_name || "—")}</div>
-        <div><strong>Batch No.</strong>${esc(coa.batch_no || "—")}</div>
-        <div><strong>Pharmacopeia</strong>${esc(coa.pharmacopeia_grade || "—")}</div>
-        <div><strong>Mfg / Exp Date</strong>${esc(coa.mfg_date || "—")} &rarr; ${esc(coa.exp_date || "—")}</div>
-        <div><strong>SHA-256 Hash</strong><code>${esc(data.doc_sha256 || "—")}</code></div>
-      `;
-
-      const c = rep.counts || {};
-      document.getElementById("kpiWrap").innerHTML = `
-        <div class="kpi"><div class="k-lbl">CoA Parameters</div><div class="k-val">${c.total || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Passed</div><div class="k-val" style="color:#0b7a4b;">${c.pass || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Total OOS Failures</div><div class="k-val" style="color:${c.oos ? "#c8201e" : "#0b7a4b"};">${c.oos || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">Vendor Spec Traps</div><div class="k-val" style="color:${c.vendor_traps ? "#c8201e" : "#64757a"};">${c.vendor_traps || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">OOT / IQC Alerts</div><div class="k-val" style="color:${c.oot ? "#9a5400" : "#64757a"};">${c.oot || 0}</div></div>
-        <div class="kpi"><div class="k-lbl">IQC Bundle Checks</div><div class="k-val" style="color:#1238e0;">${c.iqc_checks || 0}</div></div>
-      `;
+      document.getElementById("coaMetaBar").innerHTML = [
+        ["Material", coa.material_name || spec.material_name], ["Supplier", coa.supplier_name], ["Batch", coa.batch_no], ["Grade", coa.pharmacopeia_grade],
+        ["Made", coa.mfg_date], ["Expires", coa.exp_date], ["Document fingerprint", data.doc_sha256],
+      ].map(([k, v]) => `<div><span>${k}</span>${esc(v || "—")}</div>`).join("");
 
       const iqcCard = document.getElementById("iqcBundleCard");
       const iqcChecks = rep.iqc_checks || [];
       if (iqcChecks.length) {
         iqcCard.style.display = "block";
-        document.getElementById("iqcChecksBody").innerHTML = iqcChecks.map(ck => `
-          <tr>
-            <td><strong>${esc(ck.category)}</strong></td>
-            <td>${esc(ck.check)}</td>
-            <td style="color:var(--muted);">${esc(ck.expected)}</td>
-            <td><strong>${esc(ck.observed)}</strong></td>
-            <td><span class="badge ${esc(ck.status)}">${ck.status === "OOT" ? "REVIEW" : esc(ck.status)}</span></td>
-            <td style="font-size:0.79rem; color:${ck.status === "OOS" ? "#c8201e" : (ck.status === "OOT" ? "#9a5400" : "#3c4b4e")};">${esc(ck.note)}</td>
-          </tr>
-        `).join("");
+        document.getElementById("iqcChecksBody").innerHTML = [...iqcChecks].sort(byRank).map(docRow).join("");
       } else {
         iqcCard.style.display = "none";
       }
 
-      document.getElementById("auditBadge").textContent = `Audit ID: ${aud.audit_id || "—"} · ${aud.timestamp_ist || ""}`;
-      document.getElementById("findingsBody").innerHTML = (rep.findings || []).map(f => `
-        <tr>
-          <td><strong>${esc(f.parameter)}</strong></td>
-          <td>${esc(f.internal_spec)}</td>
-          <td style="color:var(--muted);">${esc(f.vendor_spec)}</td>
-          <td><strong>${esc(f.coa_result)}</strong></td>
-          <td>${renderGauge(f, spec)}</td>
-          <td>${esc(f.vendor_claim)}</td>
-          <td><span class="badge ${esc(f.status)}">${esc(f.status)}</span></td>
-          <td style="font-size:0.79rem; color:${f.status === "OOS" ? "#c8201e" : (f.status === "OOT" ? "#9a5400" : "#3c4b4e")};">${esc(f.reason)}</td>
-        </tr>
-      `).join("");
+      document.getElementById("auditBadge").textContent = `Record ${aud.audit_id || "—"}, ${aud.timestamp_ist || ""}`;
+      document.getElementById("findingsBody").innerHTML = [...(rep.findings || [])].sort(byRank).map(f => lineRow(f, spec)).join("");
 
       const trendable = (rep.findings || []).filter(f => (f.trend_points || []).length >= 3 && (f.status === "OOT" || f.status === "OOS" || f.key === "lod" || f.key === "total_impurities"));
       const trendSec = document.getElementById("trendSection");
@@ -965,6 +825,12 @@
       }
 
       const rejCard = document.getElementById("rejectionCard");
+      const chaseBtn = document.getElementById("chaseVendorBtn");
+      const hasIssues = Boolean(
+        (rep.counts && (rep.counts.oos > 0 || rep.counts.oot > 0 || rep.counts.missing > 0 || rep.counts.review > 0 || rep.counts.looser_specs > 0))
+        || (rep.iqc_checks || []).some(c => c.status !== "PASS")
+      );
+      if (chaseBtn) chaseBtn.style.display = hasIssues ? "inline-block" : "none";
       if (rep.rejection_email) {
         rejCard.style.display = "block";
         document.getElementById("rejectionEmailPre").textContent = rep.rejection_email;
@@ -973,31 +839,245 @@
       }
     }
 
-    // Limits printed by the vendor, in the finding's unit: "NMT 1.0%" -> [null, 1]
-    function parseVendorLimits(f) {
-      const text = String(f.vendor_spec || "");
-      const k = f.unit === "ppm" && text.includes("%") ? 10000 : 1;
-      const n = (text.match(/\d+(\.\d+)?/g) || []).map(x => Number(x) * k);
-      if (!n.length) return [null, null];
-      if (n.length > 1) return [n[0], n[1]];
-      return /NLT|≥|>=|min/i.test(text) ? [n[0], null] : [null, n[0]];
+    // ---------------- VENDOR CHASES & FOLLOW-UP LOOP ----------------
+
+    function openChaseModal() {
+      if (!lastPayload) return;
+      const { coa, spec, report } = lastPayload;
+      const tpl = report.chase_templates || {};
+      document.getElementById("chaseModalSub").textContent =
+        `${coa.material_name || spec.material_name} · Batch ${coa.batch_no || "N/A"} · ${coa.supplier_name || "Supplier"}`;
+      document.getElementById("chaseEmail").value = "";
+      document.getElementById("chasePhone").value = "";
+      document.getElementById("chaseDueHours").value = "48";
+      document.getElementById("chaseSubjectInput").value = tpl.subject || `IQC Query — ${coa.material_name || spec.material_name} (${coa.batch_no || "N/A"})`;
+      document.getElementById("chaseEmailBody").value = tpl.email_body || report.rejection_email || "";
+      document.getElementById("chaseWaBody").value = tpl.whatsapp_text || report.rejection_email || "";
+      document.getElementById("chaseCreatedBox").style.display = "none";
+      document.getElementById("chaseActionRow").style.display = "flex";
+      document.getElementById("chaseErr").textContent = "";
+      switchChasePreview("email");
+      document.getElementById("chaseModal").classList.add("open");
     }
 
-    function renderGauge(f, spec) {
-      const p = (spec.params || []).find(x => x.key === f.key) || {};
-      const v = f.normalized_value;
-      if (v == null || (p.min_val == null && p.max_val == null)) return "—";
-      const [vLo, vHi] = parseVendorLimits(f);
-      const nums = [p.min_val, p.max_val, vLo, vHi, v].filter(x => x != null);
-      const hiRaw = Math.max(...nums), loRaw = p.min_val == null ? 0 : Math.min(...nums);
-      const pad = (hiRaw - loRaw) * 0.12 || 1;
-      const lo = p.min_val == null ? 0 : loRaw - pad, hi = hiRaw + pad;
-      const pct = x => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
-      const okL = pct(p.min_val ?? lo), okR = pct(p.max_val ?? hi);
-      const bar = (cls, a, b) => b > a ? `<i class="${cls}" style="left:${a}%;width:${b - a}%"></i>` : "";
-      return `<div class="gauge ${esc(f.status)}" role="img" aria-label="Result ${v} ${esc(f.unit)}, your limit ${esc(f.internal_spec)}, vendor limit ${esc(f.vendor_spec)}">
-        ${bar("ok", okL, okR)}${vHi != null ? bar("gap", okR, pct(vHi)) : ""}${vLo != null ? bar("gap", pct(vLo), okL) : ""}
-        <i class="dot" style="left:${pct(v)}%"></i></div>`;
+    function switchChasePreview(mode) {
+      document.getElementById("chaseEmailWrap").style.display = mode === "email" ? "block" : "none";
+      document.getElementById("chaseWaWrap").style.display = mode === "whatsapp" ? "block" : "none";
+      document.getElementById("tabBtnEmail").classList.toggle("active", mode === "email");
+      document.getElementById("tabBtnWa").classList.toggle("active", mode === "whatsapp");
+    }
+
+    async function submitCreateChase(channel) {
+      if (!lastPayload) return;
+      const errEl = document.getElementById("chaseErr");
+      errEl.textContent = "";
+      const { coa, spec, report, audit } = lastPayload;
+      try {
+        const res = await fetch("/v1/chases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            audit_id: audit.audit_id || "",
+            spec_id: spec.spec_id,
+            material_name: coa.material_name || spec.material_name || "",
+            spec_code: spec.spec_code || "",
+            batch_no: coa.batch_no || "N/A",
+            supplier_name: coa.supplier_name || "Supplier Quality Team",
+            supplier_email: document.getElementById("chaseEmail").value.trim(),
+            supplier_whatsapp: document.getElementById("chasePhone").value.trim(),
+            due_hours: parseInt(document.getElementById("chaseDueHours").value, 10) || 48,
+            created_by: document.getElementById("reviewerInput").value.trim() || "QA Reviewer",
+            coa,
+            findings: report.findings || [],
+            iqc_checks: report.iqc_checks || [],
+            email_subject: document.getElementById("chaseSubjectInput").value.trim(),
+            email_body: document.getElementById("chaseEmailBody").value.trim(),
+            whatsapp_text: document.getElementById("chaseWaBody").value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not create vendor chase");
+        const ch = data.chase;
+        document.getElementById("chaseCreatedId").textContent = data.case_id;
+        document.getElementById("chaseCreatedUrl").textContent = data.magic_url;
+        document.getElementById("chaseOpenVendorLink").href = `/supplier?case=${encodeURIComponent(data.case_id)}`;
+        document.getElementById("chaseCreatedBox").style.display = "block";
+        document.getElementById("chaseActionRow").style.display = "none";
+
+        if (channel === "whatsapp") {
+          navigator.clipboard?.writeText(ch.whatsapp_text || data.magic_url).catch(() => {});
+        } else if (channel === "email") {
+          const to = encodeURIComponent(ch.supplier_email || "");
+          const subj = encodeURIComponent(ch.email_subject || "");
+          const body = encodeURIComponent(ch.email_body || "");
+          if (ch.supplier_email) window.open(`mailto:${to}?subject=${subj}&body=${body}`, "_blank");
+          else navigator.clipboard?.writeText(`Subject: ${ch.email_subject}\n\n${ch.email_body}`).catch(() => {});
+        }
+        await loadChases();
+        loadAuditLog();
+      } catch (e) {
+        errEl.textContent = e.message;
+      }
+    }
+
+    function copyChaseCreatedUrl(btn) {
+      const url = document.getElementById("chaseCreatedUrl").textContent;
+      const was = btn.textContent;
+      navigator.clipboard.writeText(url).then(() => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = was, 1600); });
+    }
+
+    function setChaseFilter(f) {
+      activeChaseFilter = f;
+      document.querySelectorAll("#chaseFilterBar .chip-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === f));
+      renderChasesList();
+    }
+
+    async function loadChases() {
+      try {
+        const data = await (await fetch("/v1/chases")).json();
+        allChases = data.chases || [];
+        const s = data.summary || { open: 0, revised: 0, overdue: 0, resolved: 0 };
+        const badge = document.getElementById("chasesNavCount");
+        const activeCnt = (s.open || 0) + (s.revised || 0);
+        if (badge) badge.textContent = activeCnt > 0 ? String(activeCnt) : "";
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? 0); };
+        setTxt("kpiOpen", s.open);
+        setTxt("kpiRevised", s.revised);
+        setTxt("kpiOverdue", s.overdue);
+        setTxt("kpiResolved", s.resolved);
+        renderChasesList();
+      } catch (_) {}
+    }
+
+    function renderChasesList() {
+      const body = document.getElementById("chasesListBody");
+      if (!body) return;
+      const items = allChases.filter(c => {
+        if (activeChaseFilter === "all") return true;
+        if (activeChaseFilter === "open") return ["awaiting_vendor", "reminded", "escalated"].includes(c.chase_status);
+        return c.chase_status === activeChaseFilter;
+      });
+      if (!items.length) {
+        body.innerHTML = '<p style="padding:28px 0; color:var(--muted);">No vendor follow-ups in this view. Check a lot with a discrepancy and click <strong>Chase supplier</strong> to track it here.</p>';
+        return;
+      }
+      const origin = window.location.origin;
+      body.innerHTML = items.map(c => {
+        const magicUrl = `${origin}/supplier?case=${encodeURIComponent(c.case_id)}`;
+        const isResolved = c.chase_status === "resolved";
+        const isRevised = c.chase_status === "revised_received";
+        const statusCls = isResolved ? "RESOLVED" : (isRevised ? "REVISED" : (c.is_overdue ? "OVERDUE" : "AWAITING"));
+        const statusLbl = isResolved ? "RESOLVED" : (isRevised ? "REVISED COA READY" : (c.is_overdue ? c.age_label.toUpperCase() : c.age_label.toUpperCase()));
+        const issuesHtml = (c.issue_summary || []).map(x => `<li>${esc(x)}</li>`).join("");
+        const diffHtml = (c.revised_diff || []).length ? `
+          <div class="diff-box">
+            <h4>Before &rarr; After Revision Diff (${esc(c.revised_verdict_code || "CHECKED")} · Record ${esc(c.revised_audit_id || "")})</h4>
+            ${c.revised_diff.map(d => `
+              <div class="diff-line">
+                <div><strong>${esc(d.item)}</strong></div>
+                <div><code>${esc(d.before_value)}</code> <span class="badge ${esc(d.before_status)}">${esc(d.before_status)}</span> &rarr; <code>${esc(d.after_value)}</code> <span class="badge ${esc(d.after_status)}">${esc(d.after_status)}</span></div>
+              </div>
+            `).join("")}
+          </div>` : "";
+        return `
+          <div class="chase-row">
+            <div class="chase-top">
+              <div>
+                <h3 style="font-size:1.35rem;">${esc(c.material_name)} <span style="color:var(--muted); font-weight:500;">· Batch ${esc(c.batch_no)}</span></h3>
+                <div class="chase-meta"><code>${esc(c.case_id)}</code> &middot; Supplier: <strong>${esc(c.supplier_name)}</strong> &middot; Opened ${esc(c.created_at_ist)}${c.reminder_count ? ` &middot; ${c.reminder_count} reminder(s) sent` : ""}</div>
+              </div>
+              <span class="badge ${statusCls}">${esc(statusLbl)}</span>
+            </div>
+            ${issuesHtml ? `<ul class="chase-issues">${issuesHtml}</ul>` : ""}
+            ${diffHtml}
+            <div class="chase-acts">
+              <button class="btn-ghost" onclick="copyVendorMagicLink('${esc(magicUrl)}', this)">Copy vendor link</button>
+              <a class="btn-ghost" href="/supplier?case=${encodeURIComponent(c.case_id)}" target="_blank">Open as vendor ↗</a>
+              ${!isResolved ? `<button class="btn-ghost" onclick="sendChaseReminder('${esc(c.case_id)}', this)">Log reminder</button>` : ""}
+              ${!isResolved ? `<button class="btn-ghost" onclick="openRevisedModal('${esc(c.case_id)}')">Upload revised CoA</button>` : ""}
+              ${!isResolved ? `<button onclick="resolveChase('${esc(c.case_id)}')">${isRevised ? "Approve diff & resolve" : "Mark resolved"}</button>` : `<span style="color:var(--green); font-weight:600; align-self:center;">Closed ${esc(c.resolved_at_ist || "")}</span>`}
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function copyVendorMagicLink(url, btn) {
+      const was = btn.textContent;
+      navigator.clipboard.writeText(url).then(() => { btn.textContent = "Copied link"; setTimeout(() => btn.textContent = was, 1600); });
+    }
+
+    async function sendChaseReminder(caseId, btn) {
+      const ch = allChases.find(x => x.case_id === caseId);
+      const actor = document.getElementById("reviewerInput").value.trim() || "QA Reviewer";
+      const res = await fetch(`/v1/chases/${encodeURIComponent(caseId)}/remind`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, channel: "whatsapp/email" }),
+      });
+      if (res.ok) {
+        if (ch && ch.whatsapp_text) navigator.clipboard?.writeText(`Reminder: ${ch.whatsapp_text}`).catch(() => {});
+        const was = btn.textContent;
+        btn.textContent = "Reminder logged";
+        setTimeout(() => loadChases(), 900);
+      }
+    }
+
+    async function resolveChase(caseId) {
+      const actor = document.getElementById("reviewerInput").value.trim() || "QA Reviewer";
+      const res = await fetch(`/v1/chases/${encodeURIComponent(caseId)}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "resolved", actor, notes: "Reviewed and closed by IQC." }),
+      });
+      if (res.ok) {
+        await loadChases();
+        loadAuditLog();
+      }
+    }
+
+    function openRevisedModal(caseId) {
+      const ch = allChases.find(x => x.case_id === caseId);
+      pendingRevisedCaseId = caseId;
+      document.getElementById("revisedModalSub").textContent = ch
+        ? `${ch.case_id} · ${ch.material_name} (Batch ${ch.batch_no}) — re-verifies against ${ch.spec_code} and computes a Before/After diff.`
+        : caseId;
+      document.getElementById("revStatus").textContent = "";
+      document.getElementById("revisedModal").classList.add("open");
+    }
+
+    async function submitRevisedFromModal(simulateClean) {
+      if (!pendingRevisedCaseId) return;
+      const st = document.getElementById("revStatus");
+      const actor = document.getElementById("reviewerInput").value.trim() || "QA Reviewer";
+      const payload = {
+        actor,
+        simulate_clean: !!simulateClean,
+        ephemeral_mode: !!document.getElementById("ephemeralToggle")?.checked,
+      };
+      if (!simulateClean) {
+        const fi = document.getElementById("revFile");
+        if (!fi.files || !fi.files.length) {
+          st.innerHTML = '<span class="err">Choose a revised certificate first, or click Simulate clean revised CoA.</span>';
+          return;
+        }
+        payload.file_base64 = await readFile(fi.files[0]);
+        payload.filename = fi.files[0].name;
+      }
+      st.textContent = "Re-verifying revised CoA and computing Before/After diff…";
+      try {
+        const res = await fetch(`/v1/chases/${encodeURIComponent(pendingRevisedCaseId)}/submit-revised`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Re-verification failed");
+        closeModal("revisedModal");
+        await loadChases();
+        loadAuditLog();
+      } catch (e) {
+        st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      }
     }
 
     function renderSvgTrendCard(finding, spec) {
@@ -1006,47 +1086,40 @@
       const vals = pts.map(p => p.value);
       const maxLim = sp.max_val != null ? Number(sp.max_val) : null;
       const yMax = Math.max(...vals, maxLim || 0) * 1.15 || 1;
-      const W = 320, H = 135, padL = 34, padR = 14, padT = 14, padB = 26;
+      const W = innerWidth < 700 ? 400 : 600, H = 300, padL = 30, padR = 30, padT = 34, padB = 44;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const xPos = i => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
       const yPos = v => padT + plotH - (v / yMax) * plotH;
 
       const poly = pts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p.value).toFixed(1)}`).join(" ");
       const limitLine = maxLim != null
-        ? `<line x1="${padL}" y1="${yPos(maxLim).toFixed(1)}" x2="${W - padR}" y2="${yPos(maxLim).toFixed(1)}" stroke="#c8201e" stroke-dasharray="4,3" stroke-width="1.3" />
-           <text x="${padL}" y="${(yPos(maxLim) - 4).toFixed(1)}" text-anchor="start" fill="#c8201e" font-size="9">Your limit ${maxLim} ${esc(finding.unit)}</text>`
+        ? `<line x1="0" y1="${yPos(maxLim).toFixed(1)}" x2="${W}" y2="${yPos(maxLim).toFixed(1)}" stroke="#c8201e" stroke-dasharray="9 6" stroke-width="2.5" />
+           <text x="0" y="${(yPos(maxLim) - 10).toFixed(1)}" fill="#c8201e" font-weight="600" font-size="17">Your limit ${esc(withUnit(maxLim, finding.unit))}</text>`
         : "";
       const dots = pts.map((p, i) => {
-        const cx = xPos(i).toFixed(1), cy = yPos(p.value).toFixed(1);
+        const cx = xPos(i).toFixed(1), y = yPos(p.value);
         const col = p.current ? (finding.status === "OOS" ? "#c8201e" : (finding.status === "OOT" ? "#d97b00" : "#0b7a4b")) : "#1238e0";
-        return `
-          <circle cx="${cx}" cy="${cy}" r="${p.current ? 4.5 : 3.2}" fill="${col}" />
-          <text x="${cx}" y="${(yPos(p.value) - 7).toFixed(1)}" text-anchor="middle" fill="#0f1d20" font-size="9">${p.value}</text>
-          <text x="${cx}" y="${H - 8}" text-anchor="middle" fill="#64757a" font-size="8.5">${esc(String(p.batch).slice(-6))}</text>
-        `;
+        return `<circle cx="${cx}" cy="${y.toFixed(1)}" r="${p.current ? 10 : 6.5}" fill="${col}" />
+          <text x="${cx}" y="${(y + (y > padT + plotH - 34 ? -16 : 31)).toFixed(1)}" text-anchor="middle" fill="#0f1d20" font-family="IBM Plex Mono" font-weight="600" font-size="18" stroke="#f1f4f1" stroke-width="5" paint-order="stroke">${p.value}</text>
+          <text x="${cx}" y="${H - 10}" text-anchor="middle" fill="#56676c" font-size="15">${esc(String(p.batch).slice(-6))}</text>`;
       }).join("");
-
-      return `
-        <div class="trend-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.83rem;">${esc(finding.parameter)} (${esc(finding.unit)})</strong>
-            <span class="badge ${esc(finding.status)}">${esc(finding.status)}</span>
-          </div>
-          <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
-            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#c3cdc7" />
+      return `<div><h3>${esc(finding.parameter)}</h3>
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(finding.parameter)} by batch: ${esc(vals.join(", "))} ${esc(finding.unit)}">
+            <line x1="0" y1="${padT + plotH}" x2="${W}" y2="${padT + plotH}" stroke="#aebbb5" stroke-width="1.5" />
             ${limitLine}
-            <polyline fill="none" stroke="#1238e0" stroke-width="2" points="${poly}" />
+            <polyline fill="none" stroke="#1238e0" stroke-width="4" stroke-linejoin="round" points="${poly}" />
             ${dots}
-          </svg>
-        </div>
-      `;
+          </svg></div>`;
     }
 
-    function openESignModal(auditIdOverride) {
+    function openESignModal(auditIdOverride, verdictCode) {
       pendingESignAuditId = auditIdOverride || (lastPayload && lastPayload.audit && lastPayload.audit.audit_id);
       if (!pendingESignAuditId) return;
       document.getElementById("esignAuditIdDisplay").textContent = pendingESignAuditId;
       document.getElementById("esignName").value = document.getElementById("reviewerInput").value.trim() || "QA Head";
+      // Start from the meaning that matches the verdict, so a failed lot never defaults to "release"
+      const code = verdictCode || (lastPayload && lastPayload.report.verdict_code);
+      document.getElementById("esignMeaning").selectedIndex = { GREEN: 0, RED: 1 }[code] ?? 2;
       document.getElementById("esignPin").value = "";
       document.getElementById("esignErr").textContent = "";
       document.getElementById("esignModal").classList.add("open");
@@ -1089,10 +1162,12 @@
       document.getElementById("erpModal").classList.add("open");
     }
 
-    function copyErpJson() {
-      navigator.clipboard.writeText(document.getElementById("erpJsonPre").textContent);
-      document.getElementById("statusMsg").innerHTML = "<span style='color:#0b7a4b;'>SAP QM / LIMS JSON payload copied to clipboard.</span>";
+    function copyText(id, btn) {
+      const was = btn.textContent;
+      navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = was, 1600); });
     }
+    const copyErpJson = btn => copyText("erpJsonPre", btn);
+    const copyRejectionEmail = btn => copyText("rejectionEmailPre", btn);
 
     function downloadErpJson() {
       if (!lastPayload || !lastPayload.erp_payload) return;
@@ -1101,11 +1176,6 @@
       a.href = URL.createObjectURL(blob);
       a.download = `SAP_QAVE_${(lastPayload.coa.batch_no || "Batch").replace(/[^a-zA-Z0-9_-]/g, "_")}.json`;
       a.click();
-    }
-
-    function copyRejectionEmail() {
-      navigator.clipboard.writeText(document.getElementById("rejectionEmailPre").textContent);
-      document.getElementById("statusMsg").innerHTML = "<span style='color:#0b7a4b;'>Supplier Quarantine / CAPA Notice copied to clipboard.</span>";
     }
 
     function exportCsv() {
@@ -1157,6 +1227,21 @@
              <strong>21 CFR Part 11 Electronic Signature Verified:</strong> Signed by <strong>${esc(es.signed_by)}</strong> (${esc(es.signer_role)}) &middot; ${esc(es.meaning)} &middot; ${esc(es.signed_at_ist)} &middot; Hash: <code>${esc(es.signature_hash)}</code>
            </div>`
         : "";
+      const linkedChases = (allChases || []).filter(c => c.batch_no && c.batch_no === coa.batch_no);
+      const chasePrintHtml = linkedChases.length ? `
+        <h3 style="margin:10px 0 6px; font-size:12.5px;">Vendor Follow-Up (Chase) &amp; Revision History</h3>
+        <table>
+          <thead><tr><th>Case ID</th><th>Opened</th><th>Status</th><th>Reminders</th><th>Revision / Resolution</th></tr></thead>
+          <tbody>${linkedChases.map(c => `
+            <tr>
+              <td><code>${esc(c.case_id)}</code></td>
+              <td>${esc(c.created_at_ist)}</td>
+              <td><strong>${esc(String(c.chase_status).toUpperCase())}</strong> (${esc(c.age_label)})</td>
+              <td>${esc(c.reminder_count || 0)}</td>
+              <td>${c.revised_audit_id ? `Revised CoA ${esc(c.revised_audit_id)} (${esc(c.revised_verdict_code)})` : "Pending vendor response"}${c.resolved_at_ist ? ` · Closed ${esc(c.resolved_at_ist)}` : ""}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>` : "";
 
       const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QA ${isPass ? "Release" : "Quarantine"} Sheet — ${esc(coa.batch_no)}</title>
       <style>
@@ -1172,7 +1257,7 @@
         .sig-box { flex: 1; border-top: 1px solid #0f172a; padding-top: 6px; text-align: center; font-size: 11px; }
         @media print { .no-print { display: none; } }
       </style></head><body>
-        <div class="no-print" style="text-align:right; margin-bottom:8px;"><button onclick="window.print()" style="padding:7px 14px; cursor:pointer; font-weight:700;">🖨️ Print / Save PDF</button></div>
+        <div class="no-print" style="text-align:right; margin-bottom:8px;"><button onclick="window.print()" style="padding:7px 14px; cursor:pointer; font-weight:700;">Print / Save PDF</button></div>
         <div class="hdr">
           <div><h2 style="margin:0;">INCOMING MATERIAL QA ${isPass ? "RELEASE" : "QUARANTINE / REVIEW"} REPORT</h2><div style="color:#475569; font-size:10.5px;">Generated by SpecGuard AI &middot; 21 CFR Part 11 / ALCOA+ Record</div></div>
           <div style="text-align:right; font-size:10.5px;"><strong>Audit ID:</strong> ${esc(audit.audit_id)}<br/><strong>Timestamp:</strong> ${esc(audit.timestamp_ist)}</div>
@@ -1192,6 +1277,7 @@
           <thead><tr><th>Parameter</th><th>Internal Spec</th><th>Vendor Spec</th><th>CoA Result</th><th>Status</th><th>Audit Note</th></tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table>
+        ${chasePrintHtml}
         ${esigHtml}
         <div class="sig">
           <div class="sig-box"><div style="height:36px;"></div><strong>QA Reviewer:</strong> ${esc(audit.reviewer || "__________________")}</div>
@@ -1211,30 +1297,14 @@
       try {
         const data = await (await fetch("/v1/scorecards")).json();
         const cards = data.scorecards || [];
-        const tbody = document.getElementById("scorecardsBody");
-        if (!cards.length) {
-          tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">No supplier history yet.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = cards.map(c => {
-          const barCol = c.quality_score >= 88 ? "#0b7a4b" : (c.quality_score >= 70 ? "#d97b00" : "#c8201e");
-          const riskCls = c.risk_tier === "PREFERRED" ? "PREFERRED" : (c.risk_tier === "WATCHLIST" ? "WATCHLIST" : "HIGH");
-          return `
-            <tr>
-              <td><strong>${esc(c.supplier_name)}</strong></td>
-              <td style="color:var(--muted);">${esc(c.materials || "—")}</td>
-              <td>${c.total_batches}</td>
-              <td><strong>${c.pass_rate_pct}%</strong></td>
-              <td style="color:${c.oos_batches ? "#c8201e" : "#0b7a4b"}; font-weight:700;">${c.oos_batches}</td>
-              <td style="color:${c.oot_alerts ? "#9a5400" : "#64757a"}; font-weight:700;">${c.oot_alerts}</td>
-              <td>
-                <div class="score-bar-bg"><div class="score-bar-fill" style="width:${c.quality_score}%; background:${barCol};"></div></div>
-                <strong>${c.quality_score}</strong>/100
-              </td>
-              <td><span class="badge ${riskCls}">${esc(c.risk_tier)}</span></td>
-              <td style="font-size:0.78rem; color:var(--muted);">${esc(c.last_checked)}</td>
-            </tr>
-          `;
+        document.getElementById("scorecardsBody").innerHTML = !cards.length ? '<p style="padding:24px 0;">No lots checked yet. Check one and its supplier appears here.</p>' : [...cards].sort((a, b) => b.quality_score - a.quality_score).map(c => {
+          const tier = { PREFERRED: ["PREFERRED", "Preferred", "good"], WATCHLIST: ["WATCHLIST", "Watch", ""] }[c.risk_tier] || ["HIGH", "High risk", "bad"];
+          return `<div class="sup"><div class="score ${tier[2]}" aria-label="Score ${c.quality_score} out of 100">${c.quality_score}</div>
+            <div><h3>${esc(c.supplier_name)}</h3><p>${esc(c.materials || "—")}</p></div>
+            <div class="n">${c.passed_batches ?? Math.round(c.total_batches * c.pass_rate_pct / 100)}/${c.total_batches}<small>lots passed</small></div>
+            <div class="n">${c.oos_batches}<small>failed</small></div>
+            <div class="n">${c.oot_alerts}<small>drift alerts</small></div>
+            <span class="badge ${tier[0]}">${tier[1]}</span></div>`;
         }).join("");
       } catch (_) {}
     }
@@ -1252,15 +1322,15 @@
           const es = e.e_signature;
           const esigCell = es && es.signature_hash
             ? `<span class="badge PASS">${esc(es.signed_by)}</span><br/><code style="font-size:0.71rem; color:#0b7a4b;">${esc(es.signature_hash)}</code>`
-            : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}')" style="padding:3px 9px; font-size:0.73rem;">Sign</button>`;
+            : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}', '${esc(e.verdict_code)}')" style="padding:7px 14px;">Sign</button>`;
           return `
             <tr>
               <td><code>${esc(e.audit_id)}</code></td>
-              <td style="font-size:0.77rem;">${esc(e.timestamp_ist)}</td>
-              <td><strong>${esc(e.material || "—")}</strong><br/><span style="color:var(--muted); font-size:0.75rem;">Batch: ${esc(e.batch_no || "—")}</span></td>
+              <td>${esc(e.timestamp_ist)}</td>
+              <td><strong>${esc(e.material || "—")}</strong><br/><span style="color:var(--muted);">Batch: ${esc(e.batch_no || "—")}</span></td>
               <td>${esc(e.supplier || "—")}</td>
               <td><code>${esc(e.doc_sha256 || "—")}</code></td>
-              <td><span class="badge ${e.verdict_code === "GREEN" ? "PASS" : (e.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(e.verdict)}</span></td>
+              <td><span class="badge ${e.verdict_code === "GREEN" ? "PASS" : (e.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(String(e.verdict).replace(/_/g, " "))}</span></td>
               <td>${esigCell}</td>
             </tr>
           `;
