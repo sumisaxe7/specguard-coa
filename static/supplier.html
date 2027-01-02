@@ -112,7 +112,7 @@
         if (reqDecls.length) {
           document.getElementById("caseDeclWrap").style.display = "block";
           document.getElementById("caseDeclGrid").innerHTML = reqDecls.map(d =>
-            `<label class="decl-chip"><input type="checkbox" value="${esc(d)}" checked /> ${esc(d)}</label>`
+            `<label class="decl-chip"><input type="checkbox" value="${esc(d)}" /> ${esc(d)}</label>`
           ).join("");
         }
       } catch (_) {}
@@ -127,7 +127,7 @@
         simulate_clean: !!simulateClean,
       };
       const declInputs = document.querySelectorAll("#caseDeclGrid input:checked");
-      if (document.getElementById("caseDeclWrap").style.display === "block") {
+      if (!simulateClean && document.getElementById("caseDeclWrap").style.display === "block") {
         payload.provided_declarations = Array.from(declInputs).map(i => i.value);
       }
       if (!simulateClean) {

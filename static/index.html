@@ -87,9 +87,9 @@
             <div style="margin-top:8px;">
               <label>Declarations that came with the lot</label>
               <div class="decl-grid" id="declCheckboxes">
-                <label class="decl-chip"><input type="checkbox" value="BSE/TSE-Free" checked /> BSE/TSE-Free</label>
-                <label class="decl-chip"><input type="checkbox" value="Nitrosamine Risk Assessment" checked /> Nitrosamine</label>
-                <label class="decl-chip"><input type="checkbox" value="Elemental Impurities (ICH Q3D)" checked /> ICH Q3D</label>
+                <label class="decl-chip"><input type="checkbox" value="BSE/TSE-Free" /> BSE/TSE-Free</label>
+                <label class="decl-chip"><input type="checkbox" value="Nitrosamine Risk Assessment" /> Nitrosamine</label>
+                <label class="decl-chip"><input type="checkbox" value="Elemental Impurities (ICH Q3D)" /> ICH Q3D</label>
                 <label class="decl-chip"><input type="checkbox" value="Halal / Kosher" /> Halal / Kosher</label>
                 <label class="decl-chip"><input type="checkbox" value="Allergen-Free" /> Allergen-Free</label>
                 <label class="decl-chip"><input type="checkbox" value="SDS / GHS Flammable (H225)" /> GHS Flammable</label>
@@ -776,10 +776,8 @@
       if (recvQty !== "") bundle.received_qty_kg = parseFloat(recvQty);
       if (sdsTemp) bundle.sds_storage_temp = sdsTemp;
       if (sdsHaz) bundle.sds_hazard_codes = sdsHaz;
-      if (document.getElementById("iqcDrawer").style.display === "block" || poNo || sdsTemp) {
-        bundle.provided_declarations = decls;
-      }
-      return Object.keys(bundle).length ? bundle : null;
+      bundle.provided_declarations = decls;
+      return bundle;
     }
 
     async function runDemo(demoId, specId) {

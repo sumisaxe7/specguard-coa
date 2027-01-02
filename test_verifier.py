@@ -47,8 +47,17 @@ indian_coa = {
         {"parameter": "Identification 2.2 Melting Point", "vendor_spec": "About 169°C", "result": "171.0°C", "unit": "°C"},
     ],
 }
-ind_rep = verify_coa_against_spec(indian_coa, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {"receipt_date": "2025-09-01"})
+ind_rep = verify_coa_against_spec(indian_coa, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {
+    "receipt_date": "2025-09-01",
+    "provided_declarations": ["BSE/TSE-Free", "Nitrosamine Risk Assessment", "Elemental Impurities (ICH Q3D)"],
+})
 assert ind_rep["verdict_code"] == "GREEN", (ind_rep["verdict_code"], ind_rep["findings"], ind_rep["iqc_checks"])
+
+# Strict IQC declarations gate: omitting declarations must flag AMBER / OOT (never falsely PASS!)
+ind_no_decl = verify_coa_against_spec(indian_coa, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {"receipt_date": "2025-09-01"})
+assert ind_no_decl["verdict_code"] == "AMBER", ind_no_decl["verdict_code"]
+decl_chk = next(c for c in ind_no_decl["iqc_checks"] if c["category"] == "Regulatory Declarations")
+assert decl_chk["status"] == "OOT" and "Missing / unconfirmed" in decl_chk["note"], decl_chk
 tot_imp = next(f for f in ind_rep["findings"] if f["key"] == "total_impurities")
 assert tot_imp["status"] == "PASS" and tot_imp["vendor_spec"] == "NMT 0.1%", tot_imp
 hm_f = next(f for f in ind_rep["findings"] if f["key"] == "heavy_metals")
@@ -94,7 +103,10 @@ sidley_coa = {
         {"parameter": "TAMC", "vendor_spec": "≤100cfu/g", "result": "30CFU/g", "unit": "cfu/g"},
     ],
 }
-sidley_rep = verify_coa_against_spec(sidley_coa, DEFAULT_MASTER_SPECS["mcc_ph102_excipient"], [], {"receipt_date": "2020-05-01"})
+sidley_rep = verify_coa_against_spec(sidley_coa, DEFAULT_MASTER_SPECS["mcc_ph102_excipient"], [], {
+    "receipt_date": "2020-05-01",
+    "provided_declarations": ["BSE/TSE-Free", "Halal / Kosher", "Allergen-Free"],
+})
 assert sidley_rep["verdict_code"] == "GREEN", (sidley_rep["verdict_code"], sidley_rep["findings"], sidley_rep["iqc_checks"])
 tamc_f = next(f for f in sidley_rep["findings"] if f["key"] == "microbial_tamc")
 assert tamc_f["coa_result"] == "30CFU/g", tamc_f
@@ -117,7 +129,10 @@ thermo_etoh = {
         {"parameter": "ELEMENTAL IMPURITIES", "vendor_spec": "", "result": "NO ELEMENTAL IMPURITIES PRESENT (M)", "unit": ""},
     ],
 }
-thermo_rep = verify_coa_against_spec(thermo_etoh, DEFAULT_MASTER_SPECS["ipa_pharma_solvent"], [], {"receipt_date": "2026-10-01"})
+thermo_rep = verify_coa_against_spec(thermo_etoh, DEFAULT_MASTER_SPECS["ipa_pharma_solvent"], [], {
+    "receipt_date": "2026-10-01",
+    "provided_declarations": ["SDS / GHS Flammable (H225)", "Residual Solvents (ICH Q3C)"],
+})
 assert thermo_rep["verdict_code"] == "GREEN", (thermo_rep["verdict_code"], thermo_rep["findings"], thermo_rep["iqc_checks"])
 assert any(c["category"] == "PO / Shelf-Life" and c["status"] == "PASS" for c in thermo_rep["iqc_checks"]), thermo_rep["iqc_checks"]
 

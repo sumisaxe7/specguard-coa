@@ -388,21 +388,23 @@ def verify_iqc_bundle(
             "note": "Verified against warehouse storage & PPE SOP.",
         })
 
-    # 5. Regulatory Declarations (BSE/TSE, Nitrosamine, Halal/Kosher, Allergen)
+    # 5. Regulatory Declarations (BSE/TSE, Nitrosamine, Halal/Kosher, Allergen) — strict IQC gate:
+    # Always evaluate required declarations; never assume compliance unless explicitly confirmed.
     req_decls = master_spec.get("required_declarations") or []
-    provided_decls = [str(x).strip().lower() for x in (bundle.get("provided_declarations") or [])]
-    if req_decls and bundle.get("provided_declarations") is not None:
+    provided_raw = bundle.get("provided_declarations") or []
+    provided_decls = [str(x).strip().lower() for x in provided_raw]
+    if req_decls:
         missing_d = [d for d in req_decls if not any(d.lower().split()[0] in pd for pd in provided_decls)]
         checks.append({
             "category": "Regulatory Declarations",
             "check": "Mandatory Declarations Bundle",
             "expected": ", ".join(req_decls),
-            "observed": ", ".join(bundle.get("provided_declarations") or []) or "None attached",
+            "observed": ", ".join(provided_raw) if provided_raw else "Not confirmed / not attached",
             "status": "PASS" if not missing_d else "OOT",
             "note": (
-                "All required regulatory declarations attached."
+                "All required regulatory declarations confirmed & attached."
                 if not missing_d
-                else f"Missing mandatory declaration(s): {', '.join(missing_d)}."
+                else f"Missing / unconfirmed declaration(s): {', '.join(missing_d)} — tick in 'Add shipment documents' if received, or include in vendor chase."
             ),
         })
 
