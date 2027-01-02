@@ -22,8 +22,56 @@ assert canonicalize_param("pH (10% slurry)") == "ph"
 assert parse_vendor_spec_limits("NMT 1.0%", "%") == (None, 1.0)
 assert parse_vendor_spec_limits("NLT 98.5%", "%") == (98.5, None)
 assert parse_vendor_spec_limits("98.0% – 102.0%", "%") == (98.0, 102.0)
+assert parse_vendor_spec_limits("Not less than 99.0% and Not more than 101.0%", "%") == (99.0, 101.0)
 assert parse_vendor_spec_limits("NMT 0.003%", "ppm") == (None, 30.0)
 assert parse_vendor_spec_limits("NMT 10 mg/kg", "ppm") == (None, 10.0)
+
+# 2b. Real-world Indian CoA parsing edge cases (Ph. Eur.=EP, ND, Complies, Indian dates, HPLC individual vs total)
+indian_coa = {
+    "material_name": "Paracetamol 96% DC Granules",
+    "supplier_name": "Indian API Supplier",
+    "batch_no": "IND-REAL-01",
+    "mfg_date": "Aug-25",
+    "exp_date": "Jul-26",
+    "pharmacopeia_grade": "Ph. Eur.-11.0 & BP-2025+",
+    "tests": [
+        {"parameter": "Description", "vendor_spec": "White free flowing granules", "result": "White free flowing granules", "unit": ""},
+        {"parameter": "Water Content", "vendor_spec": "Not more than 1.0%", "result": "0.76%", "unit": "%"},
+        {"parameter": "Loss On Drying", "vendor_spec": "Not more than 0.5%", "result": "0.42%", "unit": "%"},
+        {"parameter": "Content of Paracetamol in DC Granules by UV", "vendor_spec": "94.5% to 97.5%", "result": "95.7%", "unit": "%"},
+        {"parameter": "6.2 Assay by HPLC", "vendor_spec": "Not less than 99.0% and Not more than 101.0%", "result": "100.1%", "unit": "%"},
+        {"parameter": "Related substances by HPLC Impurity J (4-chloroacetanilide)", "vendor_spec": "NMT 10 ppm", "result": "ND", "unit": "ppm"},
+        {"parameter": "Related substances by HPLC Total Impurities", "vendor_spec": "NMT 0.1%", "result": "Not Detected", "unit": "%"},
+        {"parameter": "Heavy metals", "vendor_spec": "Not more than 10 ppm", "result": "Complies", "unit": ""},
+        {"parameter": "Sulphated Ash/Residue on Ignition", "vendor_spec": "Not more than 0.1% w/w", "result": "0.04% w/w", "unit": "% w/w"},
+        {"parameter": "Identification 2.2 Melting Point", "vendor_spec": "About 169°C", "result": "171.0°C", "unit": "°C"},
+    ],
+}
+ind_rep = verify_coa_against_spec(indian_coa, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {"receipt_date": "2025-09-01"})
+assert ind_rep["verdict_code"] == "GREEN", (ind_rep["verdict_code"], ind_rep["findings"], ind_rep["iqc_checks"])
+tot_imp = next(f for f in ind_rep["findings"] if f["key"] == "total_impurities")
+assert tot_imp["status"] == "PASS" and tot_imp["vendor_spec"] == "NMT 0.1%", tot_imp
+hm_f = next(f for f in ind_rep["findings"] if f["key"] == "heavy_metals")
+assert hm_f["status"] == "PASS", hm_f
+pharm_chk = next(c for c in ind_rep["iqc_checks"] if c["category"] == "Pharmacopeia")
+assert pharm_chk["status"] == "PASS", pharm_chk
+
+# Qualitative "Complies" against a LOOSER vendor Heavy Metals limit (NMT 20 ppm vs internal NMT 10 ppm) must flag REVIEW
+indian_coa_loose_hm = dict(indian_coa, tests=[
+    {**t, "vendor_spec": "Not more than 20 ppm"} if t["parameter"] == "Heavy metals" else t
+    for t in indian_coa["tests"]
+])
+ind_loose_rep = verify_coa_against_spec(indian_coa_loose_hm, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {"receipt_date": "2025-09-01"})
+hm_loose = next(f for f in ind_loose_rep["findings"] if f["key"] == "heavy_metals")
+assert hm_loose["status"] == "REVIEW" and hm_loose["looser_vendor_spec"] is True, hm_loose
+
+# Long month-name Indian CoA dates ("September 2021" -> "August 2026")
+long_date_coa = dict(indian_coa, mfg_date="September 2021", exp_date="August 2026", pharmacopeia_grade="IP")
+long_date_rep = verify_coa_against_spec(long_date_coa, DEFAULT_MASTER_SPECS["paracetamol_api_usp"], [], {"receipt_date": "2022-01-15"})
+sl_chk = next(c for c in long_date_rep["iqc_checks"] if c["category"] == "PO / Shelf-Life")
+assert sl_chk["status"] == "PASS", sl_chk
+ip_chk = next(c for c in long_date_rep["iqc_checks"] if c["category"] == "Pharmacopeia")
+assert ip_chk["status"] == "OOS", ip_chk
 
 # 3. Built-in demos behave as expected
 EXPECTED = {"paracetamol_vendor_trap": ("RED", 0), "mcc_clean_release": ("GREEN", 0), "ipa_unit_conversion_trap": ("RED", 0)}

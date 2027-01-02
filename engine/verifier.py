@@ -25,7 +25,7 @@ PARAM_SYNONYMS: Dict[str, List[str]] = {
     "assay": ["assay", "purity", "assay (on dried basis)", "assay (hplc)", "active content", "potency", "content"],
     "lod": ["loss on drying", "lod", "moisture", "water content", "water by kf", "karl fischer", "kf moisture", "water"],
     "heavy_metals": ["heavy metals", "heavy metal", "lead", "pb", "elemental impurities"],
-    "total_impurities": ["total impurities", "related substances", "total related substances", "impurities", "organic impurities"],
+    "total_impurities": ["total impurities", "total of other impurities", "related substances", "total related substances", "impurities", "organic impurities"],
     "residue_on_ignition": ["residue on ignition", "roi", "sulphated ash", "sulfated ash", "ash content", "non-volatile residue"],
     "ph": ["ph", "ph (1% solution)", "ph (5% solution)", "ph (10% slurry)", "ph value", "acidity / alkalinity"],
     "melting_point": ["melting point", "melting range", "mp"],
@@ -51,7 +51,19 @@ UNIT_TO_PPM: Dict[str, float] = {
 
 def canonicalize_param(name: str) -> str:
     clean = re.sub(r"\s+", " ", (name or "").strip().lower())
+    # Individual HPLC impurity rows (e.g. "Related substances by HPLC Impurity J", "Any other impurity")
+    # must NOT collapse into total_impurities unless "total" is explicitly stated.
+    is_individual_impurity = (
+        "total" not in clean
+        and bool(re.search(
+            r"\b(?:impurity\s+[a-z0-9]|any\s+other\s+impurit|single\s+impurit|individual\s+impurit|"
+            r"unspecified\s+impurit|4-aminophenol|4-chloroacetanilide|4-nitrophenol)\b",
+            clean,
+        ))
+    )
     for canon, aliases in PARAM_SYNONYMS.items():
+        if canon == "total_impurities" and is_individual_impurity:
+            continue
         for alias in aliases:
             # Whole words only: a bare substring test read "physical appearance" as "ph".
             if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", clean):
@@ -125,7 +137,7 @@ def parse_vendor_spec_limits(vendor_spec: str, spec_unit: str) -> Tuple[Optional
         cv, ok = convert_unit(v, eff_unit, spec_unit)
         return cv if ok else None
 
-    if len(nums) >= 2 and re.search(r"[-–—]|to\b", low):
+    if len(nums) >= 2 and re.search(r"[-–—]|\bto\b|\band\b", low):
         lo, hi = _norm(nums[0]), _norm(nums[1])
         if lo is not None and hi is not None and lo <= hi:
             return lo, hi
@@ -142,8 +154,12 @@ def parse_vendor_spec_limits(vendor_spec: str, spec_unit: str) -> Tuple[Optional
 def _parse_iso_date(raw: Optional[str]) -> Optional[date]:
     if not raw:
         return None
-    s = str(raw).strip()
-    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%b %Y", "%m/%Y"):
+    s = re.sub(r"\s+", " ", str(raw).strip())
+    for fmt in (
+        "%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y/%m/%d",
+        "%b-%y", "%b %y", "%b-%Y", "%b %Y", "%B-%Y", "%B %Y", "%B-%y", "%B %y",
+        "%m/%Y", "%m-%Y",
+    ):
         try:
             return datetime.strptime(s, fmt).date()
         except ValueError:
@@ -250,7 +266,23 @@ def verify_iqc_bundle(
     req_pharm = [p.upper() for p in (master_spec.get("required_pharmacopeia") or [])]
     coa_pharm = str(extracted_coa.get("pharmacopeia_grade") or "").upper()
     if req_pharm:
-        matched_p = [p for p in req_pharm if p in coa_pharm]
+        pharm_patterns = {
+            "EP": r"(?<![A-Z])(?:EP|PH\.?\s*EUR\.?|EUR\.?\s*PH\.?|EUROPEAN\s+PHARMACOPOEIA)(?![A-Z])",
+            "PH.EUR": r"(?<![A-Z])(?:EP|PH\.?\s*EUR\.?|EUR\.?\s*PH\.?|EUROPEAN\s+PHARMACOPOEIA)(?![A-Z])",
+            "USP": r"(?<![A-Z])(?:USP(?:-NF)?|U\.S\.P\.?)(?![A-Z])",
+            "USP-NF": r"(?<![A-Z])(?:USP-NF|USP|U\.S\.P\.?)(?![A-Z])",
+            "BP": r"(?<![A-Z])(?:BP|B\.P\.?)(?![A-Z])",
+            "IP": r"(?<![A-Z])(?:IP|I\.P\.?)(?![A-Z])",
+            "JP": r"(?<![A-Z])(?:JP|J\.P\.?)(?![A-Z])",
+        }
+        matched_p = []
+        for p in req_pharm:
+            pat = pharm_patterns.get(p)
+            if pat:
+                if re.search(pat, coa_pharm):
+                    matched_p.append(p)
+            elif p in coa_pharm:
+                matched_p.append(p)
         if matched_p:
             checks.append({
                 "category": "Pharmacopeia",
@@ -380,8 +412,18 @@ def verify_coa_against_spec(
     for t in raw_tests:
         if not isinstance(t, dict):
             continue
-        ck = canonicalize_param(t.get("parameter") or t.get("name") or "")
-        if ck and ck not in extracted_by_key:
+        raw_pname = str(t.get("parameter") or t.get("name") or "")
+        ck = canonicalize_param(raw_pname)
+        if not ck:
+            continue
+        # Prefer explicit "Loss on Drying / LOD", explicit "Assay", and explicit "Total" impurities
+        if ck not in extracted_by_key:
+            extracted_by_key[ck] = t
+        elif ck == "lod" and re.search(r"loss on drying|\blod\b", raw_pname, re.I):
+            extracted_by_key[ck] = t
+        elif ck == "assay" and re.search(r"\bassay\b", raw_pname, re.I):
+            extracted_by_key[ck] = t
+        elif ck == "total_impurities" and re.search(r"\btotal\b", raw_pname, re.I):
             extracted_by_key[ck] = t
 
     findings: List[Dict[str, Any]] = []
@@ -434,9 +476,30 @@ def verify_coa_against_spec(
         if min_v is not None or max_v is not None:
             num, parsed_unit = parse_numeric_value(raw_res)
             eff_unit = raw_unit or parsed_unit or spec_unit
+            low_raw = raw_res.lower()
+            is_nd = bool(re.fullmatch(r"(?:nd|n\.d\.|not\s+detected|nil|none|absent|bdl|below\s+detection\s+limit)", low_raw))
+            is_qual_pass = bool(re.search(r"\b(complies|passes|pass|conforms|within\s+limit)\b", low_raw))
+            if num is None and is_nd and min_v is None and max_v is not None:
+                num = 0.0
+                eff_unit = spec_unit
             if num is None:
-                status = "REVIEW"
-                reason = f"Could not parse numeric value from '{raw_res}'."
+                v_min, v_max = parse_vendor_spec_limits(vendor_spec, spec_unit)
+                looser_max = max_v is not None and v_max is not None and v_max > float(max_v) * 1.0001
+                looser_min = min_v is not None and v_min is not None and v_min < float(min_v) * 0.9999
+                if is_qual_pass and (looser_max or looser_min):
+                    looser_vendor_spec = True
+                    looser_spec_count += 1
+                    status = "REVIEW"
+                    reason = (
+                        f"LOOSER VENDOR SPEC: Supplier reported qualitative '{raw_res}' against a looser limit "
+                        f"({vendor_spec}) than internal RMS ({spec_str}) — numeric result or tighter test required."
+                    )
+                elif is_qual_pass and (v_max is not None or v_min is not None):
+                    status = "PASS"
+                    reason = f"Qualitative limit test ('{raw_res}') complies with vendor spec ({vendor_spec}) matching internal RMS ({spec_str})."
+                else:
+                    status = "REVIEW"
+                    reason = f"Could not parse numeric value from '{raw_res}'."
             else:
                 conv_val, ok_unit = convert_unit(num, eff_unit, spec_unit)
                 norm_val = conv_val

@@ -110,7 +110,7 @@ class CoAExtractor:
             "contents": [{"parts": parts}],
             "generationConfig": {
                 "temperature": 0.0,
-                "maxOutputTokens": 4096,
+                "maxOutputTokens": 16384,
                 "response_mime_type": "application/json",
             },
         }
@@ -124,11 +124,11 @@ class CoAExtractor:
             pass
 
         models = [self.model_name]
-        for fb in ("gemini-2.5-flash", "gemini-2.5-pro"):
+        for fb in ("gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.1-pro-preview"):
             if fb not in models:
                 models.append(fb)
 
-        last_err: Optional[Exception] = None
+        errors: List[str] = []
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.api_key}"
             req = urllib.request.Request(
@@ -138,7 +138,7 @@ class CoAExtractor:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
+                with urllib.request.urlopen(req, timeout=90, context=ssl_ctx) as resp:
                     resp_json = json.loads(resp.read().decode("utf-8"))
                 cands = resp_json.get("candidates") or []
                 if not cands:
@@ -151,7 +151,7 @@ class CoAExtractor:
                 if isinstance(parsed, dict):
                     return parsed
             except Exception as exc:
-                last_err = exc
+                errors.append(f"{model}: {exc}")
                 continue
-        raise RuntimeError(f"CoA extraction failed: {last_err}")
+        raise RuntimeError(f"CoA extraction failed ({'; '.join(errors)})")
 

@@ -325,7 +325,7 @@ class SpecBuilder:
             "contents": [{"parts": parts}],
             "generationConfig": {
                 "temperature": 0.1,
-                "maxOutputTokens": 4096,
+                "maxOutputTokens": 16384,
                 "response_mime_type": "application/json",
             },
         }
@@ -338,20 +338,21 @@ class SpecBuilder:
             pass
 
         models = [self.extractor.model_name]
-        for fb in ("gemini-2.5-flash", "gemini-2.5-pro"):
+        for fb in ("gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.1-pro-preview"):
             if fb not in models:
                 models.append(fb)
 
-        last_err: Optional[Exception] = None
+        errors: List[str] = []
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.extractor.api_key}"
             req = urllib.request.Request(url, data=data_bytes, headers={"Content-Type": "application/json"}, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=60, context=ssl_ctx) as resp:
+                with urllib.request.urlopen(req, timeout=90, context=ssl_ctx) as resp:
                     resp_json = json.loads(resp.read().decode("utf-8"))
                 cands = resp_json.get("candidates") or []
                 if not cands:
                     raise ValueError(f"Empty candidates from {model}")
+                finish_reason = cands[0].get("finishReason")
                 cparts = cands[0].get("content", {}).get("parts", [])
                 txt = "\n".join(p.get("text", "") for p in cparts if not p.get("thought") and p.get("text")).strip()
                 if txt.startswith("```"):
@@ -359,10 +360,11 @@ class SpecBuilder:
                 parsed = json.loads(txt)
                 if isinstance(parsed, dict):
                     return parsed
+                raise ValueError(f"Non-object JSON from {model} (finishReason={finish_reason})")
             except Exception as exc:
-                last_err = exc
+                errors.append(f"{model}: {exc}")
                 continue
-        raise RuntimeError(f"RMS AI extraction failed: {last_err}")
+        raise RuntimeError(f"RMS AI extraction failed: {' | '.join(errors)}")
 
     def ingest_document(self, blob: bytes, filename: str) -> Dict[str, Any]:
         fname = (filename or "rms_spec.pdf").lower()
