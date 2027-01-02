@@ -211,13 +211,33 @@ class ChaseStore:
                     created_at_ist TEXT NOT NULL
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS batch_packets (
+                    audit_id TEXT PRIMARY KEY,
+                    spec_id TEXT NOT NULL,
+                    material_name TEXT NOT NULL,
+                    spec_code TEXT DEFAULT '',
+                    batch_no TEXT NOT NULL,
+                    supplier_name TEXT NOT NULL,
+                    doc_sha256 TEXT NOT NULL,
+                    source TEXT DEFAULT '',
+                    reviewer TEXT DEFAULT 'QA Reviewer',
+                    verdict TEXT NOT NULL,
+                    verdict_code TEXT NOT NULL,
+                    pdf_retention_mode TEXT DEFAULT 'ephemeral_purged',
+                    created_at_ist TEXT NOT NULL,
+                    coa_json TEXT NOT NULL,
+                    spec_json TEXT NOT NULL,
+                    report_json TEXT NOT NULL,
+                    e_signature_json TEXT DEFAULT '',
+                    events_json TEXT DEFAULT '[]'
+                )
+            """)
 
     def seed_demo_if_empty(self, spec: Dict[str, Any], demo_coa: Dict[str, Any], demo_report: Dict[str, Any]) -> None:
-        """Seeds 1 realistic aged open chase on first boot so the Vendor Chases dashboard is immediately demonstrable."""
+        """Seeds 1 realistic aged open chase + matching AUD-DEMO-01 disposition packet on fresh or upgraded DB."""
         with self._connect() as conn:
             cnt = conn.execute("SELECT COUNT(*) FROM vendor_chases").fetchone()[0]
-            if cnt > 0:
-                return
             created_dt = _now_utc() - timedelta(hours=26)
             due_dt = created_dt + timedelta(hours=48)
             case_id = "CHASE-DEMO-01"
@@ -226,43 +246,88 @@ class ChaseStore:
                 "findings": [f for f in (demo_report.get("findings") or []) if f.get("status") != "PASS"],
                 "iqc_checks": [c for c in (demo_report.get("iqc_checks") or []) if c.get("status") != "PASS"],
             }
-            conn.execute(
-                """
-                INSERT INTO vendor_chases (
-                    case_id, audit_id, spec_id, material_name, spec_code, batch_no,
-                    supplier_name, supplier_email, supplier_whatsapp,
-                    issue_summary_json, initial_snapshot_json,
-                    email_subject, email_body, whatsapp_text,
-                    chase_status, created_by, created_at_utc, created_at_ist, due_at_utc, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    case_id,
-                    "AUD-DEMO-01",
-                    spec.get("spec_id", "paracetamol_api_usp"),
-                    demo_coa.get("material_name") or spec.get("material_name") or "Paracetamol API",
-                    spec.get("spec_code") or "MS-API-014",
-                    demo_coa.get("batch_no") or "PARA-26-132",
-                    demo_coa.get("supplier_name") or "Sample Supplier Pvt. Ltd.",
-                    "qa-dispatch@samplesupplier.example",
-                    "+91 98200 00001",
-                    json.dumps(tpl.get("issue_summary") or [], ensure_ascii=False),
-                    json.dumps(snapshot, ensure_ascii=False),
-                    tpl.get("subject") or "",
-                    tpl.get("email_body") or "",
-                    tpl.get("whatsapp_text") or "",
-                    "awaiting_vendor",
-                    "Sumit Saxena (QA)",
-                    created_dt.isoformat(),
-                    _fmt_ist(created_dt),
-                    due_dt.isoformat(),
-                    "Sample open chase showing SLA aging & zero-login vendor revision loop.",
-                ),
-            )
-            conn.execute(
-                "INSERT INTO chase_events (case_id, event_type, actor, detail, created_at_ist) VALUES (?, ?, ?, ?, ?)",
-                (case_id, "created", "Sumit Saxena (QA)", "Initial discrepancy chase logged for Batch PARA-26-132.", _fmt_ist(created_dt)),
-            )
+            if cnt == 0:
+                conn.execute(
+                    """
+                    INSERT INTO vendor_chases (
+                        case_id, audit_id, spec_id, material_name, spec_code, batch_no,
+                        supplier_name, supplier_email, supplier_whatsapp,
+                        issue_summary_json, initial_snapshot_json,
+                        email_subject, email_body, whatsapp_text,
+                        chase_status, created_by, created_at_utc, created_at_ist, due_at_utc, notes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        case_id,
+                        "AUD-DEMO-01",
+                        spec.get("spec_id", "paracetamol_api_usp"),
+                        demo_coa.get("material_name") or spec.get("material_name") or "Paracetamol API",
+                        spec.get("spec_code") or "MS-API-014",
+                        demo_coa.get("batch_no") or "PARA-26-132",
+                        demo_coa.get("supplier_name") or "Sample Supplier Pvt. Ltd.",
+                        "qa-dispatch@samplesupplier.example",
+                        "+91 98200 00001",
+                        json.dumps(tpl.get("issue_summary") or [], ensure_ascii=False),
+                        json.dumps(snapshot, ensure_ascii=False),
+                        tpl.get("subject") or "",
+                        tpl.get("email_body") or "",
+                        tpl.get("whatsapp_text") or "",
+                        "awaiting_vendor",
+                        "Sumit Saxena (QA)",
+                        created_dt.isoformat(),
+                        _fmt_ist(created_dt),
+                        due_dt.isoformat(),
+                        "Sample open chase showing SLA aging & zero-login vendor revision loop.",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO chase_events (case_id, event_type, actor, detail, created_at_ist) VALUES (?, ?, ?, ?, ?)",
+                    (case_id, "created", "Sumit Saxena (QA)", "Initial discrepancy chase logged for Batch PARA-26-132.", _fmt_ist(created_dt)),
+                )
+            has_demo_chase = conn.execute("SELECT 1 FROM vendor_chases WHERE case_id = ?", (case_id,)).fetchone()
+            if has_demo_chase:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO batch_packets (
+                        audit_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                        doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                        created_at_ist, coa_json, spec_json, report_json, e_signature_json, events_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "AUD-DEMO-01",
+                        spec.get("spec_id", "paracetamol_api_usp"),
+                        demo_coa.get("material_name") or spec.get("material_name") or "Paracetamol API",
+                        spec.get("spec_code") or "MS-API-014",
+                        demo_coa.get("batch_no") or "PARA-26-132",
+                        demo_coa.get("supplier_name") or "Sample Supplier Pvt. Ltd.",
+                        "DEMO-PARA-26-132",
+                        "demo:paracetamol_vendor_trap",
+                        "Sumit Saxena (QA)",
+                        demo_report.get("verdict") or "QUARANTINE / REJECT (OOS)",
+                        demo_report.get("verdict_code") or "RED",
+                        "ephemeral_purged",
+                        _fmt_ist(created_dt),
+                        json.dumps(demo_coa, ensure_ascii=False),
+                        json.dumps(spec, ensure_ascii=False),
+                        json.dumps(demo_report, ensure_ascii=False),
+                        "",
+                        json.dumps([
+                            {
+                                "event_type": "verified",
+                                "actor": "Sumit Saxena (QA)",
+                                "detail": f"CoA parsed & deterministically verified against {spec.get('spec_code')}: {demo_report.get('verdict')}.",
+                                "timestamp_ist": _fmt_ist(created_dt),
+                            },
+                            {
+                                "event_type": "pdf_purged",
+                                "actor": "SpecGuard Zero-Retention Engine",
+                                "detail": "Raw source PDF purged from memory immediately after deterministic rule evaluation.",
+                                "timestamp_ist": _fmt_ist(created_dt),
+                            },
+                        ], ensure_ascii=False),
+                    ),
+                )
 
     def _hydrate(self, row: sqlite3.Row, events: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         d = dict(row)
@@ -470,4 +535,125 @@ class ChaseStore:
                 (case_id, "revised_uploaded", actor or "Supplier Portal", detail, ist_now),
             )
         return self.get_chase(case_id)
+
+    # ---------------- PERSISTENT BATCH AUDIT & DISPOSITION PACKETS ----------------
+
+    def save_packet(
+        self,
+        *,
+        audit: Dict[str, Any],
+        coa: Dict[str, Any],
+        spec: Dict[str, Any],
+        report: Dict[str, Any],
+        doc_sha256: str,
+        pdf_retention_mode: str = "ephemeral_purged",
+    ) -> None:
+        audit_id = str(audit.get("audit_id") or "").strip()
+        if not audit_id:
+            return
+        ts = str(audit.get("timestamp_ist") or _fmt_ist())
+        reviewer = str(audit.get("reviewer") or "QA Reviewer")
+        events: List[Dict[str, Any]] = [
+            {
+                "event_type": "verified",
+                "actor": reviewer,
+                "detail": (
+                    f"CoA deterministically evaluated against {spec.get('spec_code') or spec.get('spec_id')}: "
+                    f"{report.get('verdict')} (OOS={report.get('counts', {}).get('oos', 0)}, "
+                    f"OOT={report.get('counts', {}).get('oot', 0)}, "
+                    f"Looser Specs={report.get('counts', {}).get('looser_specs', 0)})."
+                ),
+                "timestamp_ist": ts,
+            }
+        ]
+        if pdf_retention_mode == "ephemeral_purged":
+            events.append({
+                "event_type": "pdf_purged",
+                "actor": "SpecGuard Zero-Retention Engine",
+                "detail": "Uploaded raw PDF purged immediately after verification (zero-retention mode).",
+                "timestamp_ist": ts,
+            })
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO batch_packets (
+                    audit_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                    doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                    created_at_ist, coa_json, spec_json, report_json, e_signature_json, events_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    audit_id,
+                    str(spec.get("spec_id") or audit.get("spec_id") or ""),
+                    str(coa.get("material_name") or spec.get("material_name") or audit.get("material") or "Raw Material"),
+                    str(spec.get("spec_code") or ""),
+                    str(coa.get("batch_no") or audit.get("batch_no") or "N/A"),
+                    str(coa.get("supplier_name") or audit.get("supplier") or "—"),
+                    str(doc_sha256 or audit.get("doc_sha256") or "—"),
+                    str(audit.get("source") or ""),
+                    reviewer,
+                    str(report.get("verdict") or audit.get("verdict") or ""),
+                    str(report.get("verdict_code") or audit.get("verdict_code") or "AMBER"),
+                    pdf_retention_mode,
+                    ts,
+                    json.dumps(coa, ensure_ascii=False),
+                    json.dumps(spec, ensure_ascii=False),
+                    json.dumps(report, ensure_ascii=False),
+                    json.dumps(audit.get("e_signature"), ensure_ascii=False) if audit.get("e_signature") else "",
+                    json.dumps(events, ensure_ascii=False),
+                ),
+            )
+
+    def attach_packet_esign(self, audit_id: str, e_sig: Dict[str, Any]) -> None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT events_json FROM batch_packets WHERE audit_id = ?", (audit_id,)).fetchone()
+            if not row:
+                return
+            events = json.loads(row["events_json"] or "[]")
+            events.append({
+                "event_type": "e_signed",
+                "actor": f"{e_sig.get('signed_by')} ({e_sig.get('signer_role')})",
+                "detail": f"21 CFR Part 11 Electronic Signature applied: {e_sig.get('meaning')} · Hash {e_sig.get('signature_hash')}.",
+                "timestamp_ist": str(e_sig.get("signed_at_ist") or _fmt_ist()),
+            })
+            conn.execute(
+                "UPDATE batch_packets SET e_signature_json = ?, events_json = ? WHERE audit_id = ?",
+                (json.dumps(e_sig, ensure_ascii=False), json.dumps(events, ensure_ascii=False), audit_id),
+            )
+
+    def get_packet(self, audit_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM batch_packets WHERE audit_id = ?", (audit_id,)).fetchone()
+            if not row:
+                return None
+            pkt = dict(row)
+            pkt["coa"] = json.loads(pkt.pop("coa_json") or "{}")
+            pkt["spec"] = json.loads(pkt.pop("spec_json") or "{}")
+            pkt["report"] = json.loads(pkt.pop("report_json") or "{}")
+            pkt["e_signature"] = json.loads(pkt.pop("e_signature_json")) if pkt.get("e_signature_json") else None
+            pkt["events"] = json.loads(pkt.pop("events_json") or "[]")
+
+            # Pull any vendor chases linked by audit_id, revised_audit_id, or matching batch_no + spec_id
+            chase_rows = conn.execute(
+                """
+                SELECT * FROM vendor_chases
+                WHERE audit_id = ? OR revised_audit_id = ? OR (batch_no = ? AND spec_id = ?)
+                ORDER BY created_at_utc ASC
+                """,
+                (audit_id, audit_id, pkt["batch_no"], pkt["spec_id"]),
+            ).fetchall()
+            linked_chases: List[Dict[str, Any]] = []
+            for cr in chase_rows:
+                ev_rows = conn.execute(
+                    "SELECT event_type, actor, detail, created_at_ist FROM chase_events WHERE case_id = ? ORDER BY id ASC",
+                    (cr["case_id"],),
+                ).fetchall()
+                linked_chases.append(self._hydrate(cr, [dict(er) for er in ev_rows]))
+            pkt["linked_chases"] = linked_chases
+            return pkt
+
+    def list_packet_ids(self) -> set[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT audit_id FROM batch_packets").fetchall()
+        return {str(r[0]) for r in rows}
 

@@ -20,6 +20,7 @@ from PIL import Image
 
 from engine.chases import ChaseStore, build_demo_corrected_coa
 from engine.extractor import CoAExtractor
+from engine.packets import render_disposition_packet_html
 from engine.samples import DEMO_COA_CASES, HISTORICAL_BATCHES, SEED_SUPPLIER_HISTORY
 from engine.spec_builder import SpecBuilder, normalize_spec_dict
 from engine.verifier import (
@@ -296,6 +297,24 @@ def supplier_portal():
     return HTMLResponse((BASE_DIR / "static" / "supplier.html").read_text(encoding="utf-8"))
 
 
+@app.get("/security", response_class=HTMLResponse)
+def security_page():
+    return HTMLResponse((BASE_DIR / "static" / "security.html").read_text(encoding="utf-8"))
+
+
+@app.get("/nda", response_class=HTMLResponse)
+def nda_page():
+    return HTMLResponse((BASE_DIR / "static" / "nda.html").read_text(encoding="utf-8"))
+
+
+@app.get("/v1/packets/{audit_id}", response_class=HTMLResponse)
+def get_disposition_packet(audit_id: str, autoprint: int = 0):
+    packet = chase_store.get_packet(audit_id)
+    if not packet:
+        raise HTTPException(status_code=404, detail="Audit & Disposition Packet not found for this record.")
+    return HTMLResponse(render_disposition_packet_html(packet, autoprint=bool(autoprint)))
+
+
 @app.get("/v1/health")
 def health():
     return {"status": "ok", "version": "2.0.0", "vision_ready": extractor.is_available()}
@@ -408,6 +427,14 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         "oos": report["counts"]["oos"],
         "oot": report["counts"]["oot"],
     })
+    chase_store.save_packet(
+        audit=audit_rec,
+        coa=coa,
+        spec=spec,
+        report=report,
+        doc_sha256=doc_hash,
+        pdf_retention_mode="ephemeral_purged",
+    )
     erp_payload = build_erp_release_payload(coa, spec, report, audit_rec)
     return {
         "status": "COMPLETED",
@@ -447,6 +474,14 @@ def verify_upload(req: UploadVerifyRequest):
         "cached": cached,
         "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
     })
+    chase_store.save_packet(
+        audit=audit_rec,
+        coa=extracted_coa,
+        spec=spec,
+        report=report,
+        doc_sha256=short_hash,
+        pdf_retention_mode="ephemeral_purged" if req.ephemeral_mode else "cached",
+    )
     erp_payload = build_erp_release_payload(extracted_coa, spec, report, audit_rec)
     return {
         "status": "COMPLETED",
@@ -486,6 +521,7 @@ def esign_audit_record(audit_id: str, req: ESignRequest):
         "target_audit_id": audit_id,
         "e_signature": e_sig,
     })
+    chase_store.attach_packet_esign(audit_id, e_sig)
     return {"status": "SIGNED", "audit_id": audit_id, "e_signature": e_sig}
 
 
@@ -558,6 +594,14 @@ def supplier_precheck(req: SupplierPrecheckRequest):
         "oot": report["counts"]["oot"],
         "cached": cached,
     })
+    chase_store.save_packet(
+        audit=audit_rec,
+        coa=coa,
+        spec=spec,
+        report=report,
+        doc_sha256=doc_hash,
+        pdf_retention_mode="ephemeral_purged",
+    )
     return {
         "status": "COMPLETED",
         "gate_status": gate_status,
@@ -574,6 +618,9 @@ def supplier_precheck(req: SupplierPrecheckRequest):
 @app.get("/v1/audit-log")
 def get_audit_log():
     rows, _ = _read_audit_rows()
+    pkt_ids = chase_store.list_packet_ids()
+    for r in rows:
+        r["has_packet"] = bool(r.get("audit_id") in pkt_ids)
     return {"entries": rows[:50]}
 
 
@@ -752,6 +799,14 @@ def submit_revised_coa_for_chase(case_id: str, req: ChaseRevisedSubmitRequest):
         "cached": cached,
         "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
     })
+    chase_store.save_packet(
+        audit=audit_rec,
+        coa=coa,
+        spec=spec,
+        report=report,
+        doc_sha256=doc_hash,
+        pdf_retention_mode="ephemeral_purged" if req.ephemeral_mode else "cached",
+    )
     updated_chase = chase_store.attach_revised_verification(
         case_id=case_id,
         new_report=report,

@@ -19,7 +19,10 @@
       <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">Suppliers</button>
       <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">Audit trail</button>
     </nav>
-    <a href="/supplier" target="_blank" class="top-link">Supplier portal</a>
+    <div style="display:flex; gap:18px; align-items:center;">
+      <a href="/security" class="top-link">Security &amp; NDA</a>
+      <a href="/supplier" target="_blank" class="top-link">Supplier portal</a>
+    </div>
   </div></header>
   <main>
 
@@ -101,7 +104,7 @@
           <div class="acts">
             <button id="chaseVendorBtn" onclick="openChaseModal()" style="display:none;">Chase supplier</button>
             <button onclick="openESignModal()">Sign the decision</button>
-            <button onclick="printQaSheet()">Print QA report</button>
+            <button onclick="openDispositionPacket()">Disposition packet (PDF)</button>
             <button onclick="openErpModal()">Export for SAP QM</button>
             <button onclick="exportCsv()">Download CSV</button>
           </div>
@@ -263,14 +266,15 @@
                 <th>Document fingerprint</th>
                 <th>Verdict</th>
                 <th>Signature</th>
+                <th>Packet</th>
               </tr>
             </thead>
-            <tbody id="auditBody"><tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr></tbody>
+            <tbody id="auditBody"><tr><td colspan="8" style="color:var(--muted);">No verifications logged yet.</td></tr></tbody>
           </table>
         </div>
     </div></div>
   </main>
-  <footer class="foot"><div class="in">SpecGuard AI. Designed around 21 CFR Part 11 and ALCOA+. It supports your QA team and does not replace lab testing.</div></footer>
+  <footer class="foot"><div class="in">SpecGuard AI. Designed around 21 CFR Part 11 and ALCOA+. It supports your QA team and does not replace lab testing. &middot; <a href="/security" style="color:#fff;">Security &amp; Trust</a> &middot; <a href="/nda" target="_blank" style="color:#fff;">1-Page Mutual NDA</a></div></footer>
   <!-- 21 CFR PART 11 E-SIGN MODAL -->
   <div id="esignModal" class="modal-bg">
     <div class="modal-box">
@@ -993,6 +997,7 @@
             <div class="chase-acts">
               <button class="btn-ghost" onclick="copyVendorMagicLink('${esc(magicUrl)}', this)">Copy vendor link</button>
               <a class="btn-ghost" href="/supplier?case=${encodeURIComponent(c.case_id)}" target="_blank">Open as vendor ↗</a>
+              ${(c.revised_audit_id || c.audit_id) ? `<a class="btn-ghost" href="/v1/packets/${encodeURIComponent(c.revised_audit_id || c.audit_id)}" target="_blank">Disposition packet ↗</a>` : ""}
               ${!isResolved ? `<button class="btn-ghost" onclick="sendChaseReminder('${esc(c.case_id)}', this)">Log reminder</button>` : ""}
               ${!isResolved ? `<button class="btn-ghost" onclick="openRevisedModal('${esc(c.case_id)}')">Upload revised CoA</button>` : ""}
               ${!isResolved ? `<button onclick="resolveChase('${esc(c.case_id)}')">${isRevised ? "Approve diff & resolve" : "Mark resolved"}</button>` : `<span style="color:var(--green); font-weight:600; align-self:center;">Closed ${esc(c.resolved_at_ist || "")}</span>`}
@@ -1192,6 +1197,15 @@
       a.click();
     }
 
+    function openDispositionPacket() {
+      const aid = lastPayload && lastPayload.audit && lastPayload.audit.audit_id;
+      if (aid) {
+        window.open(`/v1/packets/${encodeURIComponent(aid)}`, "_blank");
+        return;
+      }
+      printQaSheet();
+    }
+
     function printQaSheet() {
       if (!lastPayload) return;
       const { coa, spec, report, audit, doc_sha256 } = lastPayload;
@@ -1315,7 +1329,7 @@
         const entries = data.entries || [];
         const tbody = document.getElementById("auditBody");
         if (!entries.length) {
-          tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No verifications logged yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">No verifications logged yet.</td></tr>';
           return;
         }
         tbody.innerHTML = entries.map(e => {
@@ -1323,6 +1337,9 @@
           const esigCell = es && es.signature_hash
             ? `<span class="badge PASS">${esc(es.signed_by)}</span><br/><code style="font-size:0.71rem; color:#0b7a4b;">${esc(es.signature_hash)}</code>`
             : `<button class="btn-ghost" onclick="openESignModal('${esc(e.audit_id)}', '${esc(e.verdict_code)}')" style="padding:7px 14px;">Sign</button>`;
+          const pktCell = e.has_packet
+            ? `<a class="btn-ghost" href="/v1/packets/${encodeURIComponent(e.audit_id)}" target="_blank" style="display:inline-block;padding:7px 12px;border:1px solid #aebbb5;border-radius:8px;text-decoration:none;font-weight:600;white-space:nowrap;">Packet ↗</a>`
+            : `<span style="color:var(--muted);">—</span>`;
           return `
             <tr>
               <td><code>${esc(e.audit_id)}</code></td>
@@ -1332,6 +1349,7 @@
               <td><code>${esc(e.doc_sha256 || "—")}</code></td>
               <td><span class="badge ${e.verdict_code === "GREEN" ? "PASS" : (e.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(String(e.verdict).replace(/_/g, " "))}</span></td>
               <td>${esigCell}</td>
+              <td>${pktCell}</td>
             </tr>
           `;
         }).join("");

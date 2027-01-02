@@ -134,7 +134,33 @@ with tempfile.TemporaryDirectory() as tmpdir:
         l_res = client.get("/v1/chases")
         assert l_res.status_code == 200
         assert l_res.json()["summary"]["resolved"] == 1
+
+        # E-sign the revised lot and verify the One-Click Audit & Disposition Packet includes diff, timeline & e-sign
+        rev_aid = sp["audit"]["audit_id"]
+        es_res = client.post(f"/v1/audit/{rev_aid}/esign", json={
+            "signer_name": "Dr. Anita Deshmukh",
+            "signer_role": "QA Head",
+            "meaning": "QA Release Approval",
+            "pin_confirm": "4321",
+            "comment": "Verified revised CoA diff",
+        })
+        assert es_res.status_code == 200
+        pkt_res = client.get(f"/v1/packets/{rev_aid}")
+        assert pkt_res.status_code == 200
+        pkt_html = pkt_res.text
+        assert "INCOMING MATERIAL QA AUDIT &amp; DISPOSITION PACKET" in pkt_html
+        assert "Dr. Anita Deshmukh" in pkt_html
+        assert "CFR11-" in pkt_html
+        assert case_id in pkt_html
+        assert "Before (Initial CoA)" in pkt_html
+        assert "Chronological ALCOA+ Audit &amp; Disposition Timeline" in pkt_html
+
+        # Verify /security and /nda pages
+        sec_res = client.get("/security")
+        assert sec_res.status_code == 200 and "Zero Data Retention" in sec_res.text
+        nda_res = client.get("/nda")
+        assert nda_res.status_code == 200 and "MUTUAL NON-DISCLOSURE AGREEMENT" in nda_res.text
     finally:
         specguard_app.chase_store = orig_store
 
-print("All SpecGuard verifier + silent looser-spec + vendor chase tests PASSED!")
+print("All SpecGuard verifier + silent looser-spec + vendor chase + packet + security tests PASSED!")
