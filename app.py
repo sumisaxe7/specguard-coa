@@ -274,6 +274,16 @@ class UploadVerifyRequest(BaseModel):
     ephemeral_mode: bool = False
 
 
+class RecheckRequest(BaseModel):
+    spec_id: str
+    coa: Dict[str, Any]
+    doc_sha256: str = ""
+    source: str = "recheck"
+    reviewer_name: str = "QA Reviewer"
+    iqc_bundle: Optional[Dict[str, Any]] = None
+    ephemeral_mode: bool = True
+
+
 class CreateChaseRequest(BaseModel):
     audit_id: str = ""
     spec_id: str
@@ -805,6 +815,60 @@ def verify_upload(req: UploadVerifyRequest, request: Request):
         "audit": audit_rec,
         "spec": spec,
         "coa": extracted_coa,
+        "iqc_bundle": req.iqc_bundle or {},
+        "report": report,
+        "erp_payload": erp_payload,
+    }
+
+
+@app.post("/v1/recheck")
+def recheck_extracted_coa(req: RecheckRequest, request: Request):
+    """Deterministically re-evaluates an already-extracted CoA with updated declarations/PO/spec — zero AI calls."""
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
+    spec = specs.get(req.spec_id)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Master Spec not found.")
+
+    coa = req.coa or {}
+    short_hash = (req.doc_sha256 or "").strip() or hashlib.sha256(
+        json.dumps(coa, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16].upper()
+    history = HISTORICAL_BATCHES.get(req.spec_id, [])
+    report = verify_coa_against_spec(coa, spec, history, req.iqc_bundle)
+    audit_rec = _append_audit({
+        "source": req.source or "recheck",
+        "reviewer": req.reviewer_name,
+        "spec_id": req.spec_id,
+        "material": coa.get("material_name"),
+        "supplier": coa.get("supplier_name"),
+        "batch_no": coa.get("batch_no"),
+        "doc_sha256": short_hash,
+        "verdict": report["verdict"],
+        "verdict_code": report["verdict_code"],
+        "oos": report["counts"]["oos"],
+        "oot": report["counts"]["oot"],
+        "cached": True,
+        "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
+    }, tenant_id=tid)
+    chase_store.save_packet(
+        audit=audit_rec,
+        coa=coa,
+        spec=spec,
+        report=report,
+        doc_sha256=short_hash,
+        pdf_retention_mode="ephemeral_purged" if req.ephemeral_mode else "cached",
+        tenant_id=tid,
+    )
+    erp_payload = build_erp_release_payload(coa, spec, report, audit_rec)
+    return {
+        "status": "COMPLETED",
+        "mode": "recheck",
+        "cached": True,
+        "doc_sha256": short_hash,
+        "audit": audit_rec,
+        "spec": spec,
+        "coa": coa,
         "iqc_bundle": req.iqc_bundle or {},
         "report": report,
         "erp_payload": erp_payload,

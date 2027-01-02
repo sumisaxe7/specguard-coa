@@ -283,6 +283,26 @@ with tempfile.TemporaryDirectory() as tmpdir:
             "monthly_coas": "50 – 200 / month",
         })
         assert bk_post.status_code == 200 and bk_post.json()["booking"]["booking_id"].startswith("BOOK-")
+        # Verify /v1/recheck re-evaluates an already-extracted CoA instantly with zero AI calls
+        rc_amber = client.post("/v1/recheck", json={
+            "spec_id": "paracetamol_api_usp",
+            "coa": indian_coa,
+            "doc_sha256": "RECHECK123",
+            "iqc_bundle": {"receipt_date": "2025-09-01", "provided_declarations": []},
+        })
+        assert rc_amber.status_code == 200 and rc_amber.json()["report"]["verdict_code"] == "AMBER", rc_amber.text
+        rc_green = client.post("/v1/recheck", json={
+            "spec_id": "paracetamol_api_usp",
+            "coa": indian_coa,
+            "doc_sha256": "RECHECK123",
+            "iqc_bundle": {
+                "receipt_date": "2025-09-01",
+                "provided_declarations": ["BSE/TSE-Free", "Nitrosamine Risk Assessment", "Elemental Impurities (ICH Q3D)"],
+            },
+        })
+        assert rc_green.status_code == 200 and rc_green.json()["report"]["verdict_code"] == "GREEN", rc_green.text
+        assert rc_green.json()["cached"] is True
+
         # Unauthenticated GET /v1/bookings and /v1/admin/overview must be rejected (401)
         assert client.get("/v1/bookings").status_code == 401
         assert client.get("/v1/admin/overview").status_code == 401

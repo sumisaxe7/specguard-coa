@@ -138,6 +138,13 @@
           <section id="iqcBundleCard" class="sec" style="display:none;">
             <div class="sec-h"><h2>Documents that came with it</h2></div>
             <div id="iqcChecksBody" class="docs"></div>
+            <div id="inlineDeclBox" style="display:none; margin-top:16px; padding:16px 18px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+                <strong style="font-size:0.96rem; color:var(--ink);">Confirm declarations received with this lot <span style="font-weight:400; color:var(--text-2);">(instant re-check · no re-scan)</span></strong>
+                <button id="inlineRecheckBtn" class="btn-small" onclick="recheckWithInlineDecls()">Update &amp; re-check</button>
+              </div>
+              <div id="inlineDeclChips" class="decl-grid"></div>
+            </div>
           </section>
           <section id="trendSection" class="sec" style="display:none;">
             <div class="sec-h"><h2>How recent batches are moving</h2></div>
@@ -799,6 +806,51 @@
       }
     }
 
+    let lastUploadedFileSig = null;
+
+    async function runInstantRecheck(overrideBundle = null) {
+      if (!lastPayload || !lastPayload.coa) return;
+      const st = document.getElementById("statusMsg");
+      const btn = document.getElementById("inlineRecheckBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Re-checking…"; }
+      try {
+        const bundle = overrideBundle || { ...(lastPayload.iqc_bundle || {}), ...collectIqcBundle() };
+        const res = await fetch("/v1/recheck", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            spec_id: document.getElementById("specSelect").value || (lastPayload.spec && lastPayload.spec.spec_id),
+            coa: lastPayload.coa,
+            doc_sha256: lastPayload.doc_sha256 || "",
+            source: (lastPayload.audit && lastPayload.audit.source) || "recheck",
+            reviewer_name: document.getElementById("reviewerInput").value.trim() || "QA Reviewer",
+            iqc_bundle: bundle,
+            ephemeral_mode: !!document.getElementById("ephemeralToggle")?.checked,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Re-check failed");
+        st.textContent = "";
+        renderResults(data, false);
+        loadAuditLog();
+        loadScorecards();
+      } catch (e) {
+        st.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Update & re-check"; }
+      }
+    }
+
+    async function recheckWithInlineDecls() {
+      const checked = Array.from(document.querySelectorAll("#inlineDeclChips input:checked")).map(i => i.value);
+      // Sync top drawer checkboxes so both places stay identical
+      document.querySelectorAll("#declCheckboxes input[type='checkbox']").forEach(cb => {
+        cb.checked = checked.includes(cb.value);
+      });
+      const bundle = { ...(lastPayload && lastPayload.iqc_bundle ? lastPayload.iqc_bundle : {}), ...collectIqcBundle(), provided_declarations: checked };
+      await runInstantRecheck(bundle);
+    }
+
     async function verifyUploadedCoA() {
       const fileInput = document.getElementById("coaFile");
       const st = document.getElementById("statusMsg");
@@ -808,6 +860,13 @@
         return;
       }
       const f = fileInput.files[0];
+      const fileSig = `${f.name}|${f.size}|${f.lastModified}`;
+      // If the exact same file is already extracted in memory, re-evaluate deterministically at zero AI cost!
+      if (lastUploadedFileSig === fileSig && lastPayload && lastPayload.coa) {
+        st.textContent = "Re-checking extracted certificate with updated limits & documents (no re-scan)…";
+        await runInstantRecheck();
+        return;
+      }
       btn.disabled = true;
       const drop = document.getElementById("coaDrop");
       drop.classList.add("reading");
@@ -828,6 +887,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Verification failed");
+        lastUploadedFileSig = fileSig;
         st.textContent = "";
         renderResults(data, true);
         loadAuditLog();
@@ -876,6 +936,19 @@
         document.getElementById("iqcChecksBody").innerHTML = [...iqcChecks].sort(byRank).map(docRow).join("");
       } else {
         iqcCard.style.display = "none";
+      }
+      const reqDecls = (spec && spec.required_declarations) || [];
+      const inlineBox = document.getElementById("inlineDeclBox");
+      if (inlineBox && reqDecls.length) {
+        const prov = new Set(((data.iqc_bundle && data.iqc_bundle.provided_declarations) || []).map(x => String(x).toLowerCase()));
+        document.getElementById("inlineDeclChips").innerHTML = reqDecls.map(d => {
+          const isOn = Array.from(prov).some(p => p.includes(d.toLowerCase().split(" ")[0]));
+          return `<label class="decl-chip"><input type="checkbox" value="${esc(d)}" ${isOn ? "checked" : ""} /> ${esc(d)}</label>`;
+        }).join("");
+        inlineBox.style.display = "block";
+        iqcCard.style.display = "block";
+      } else if (inlineBox) {
+        inlineBox.style.display = "none";
       }
 
       document.getElementById("auditBadge").textContent = `Record ${aud.audit_id || "—"}, ${aud.timestamp_ist || ""}`;
