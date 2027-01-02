@@ -155,12 +155,26 @@ with tempfile.TemporaryDirectory() as tmpdir:
         assert "Before (Initial CoA)" in pkt_html
         assert "Chronological ALCOA+ Audit &amp; Disposition Timeline" in pkt_html
 
-        # Verify /security and /nda pages
+        # Verify /security, /nda, and /book walkthrough booking flow
         sec_res = client.get("/security")
         assert sec_res.status_code == 200 and "Zero Data Retention" in sec_res.text
         nda_res = client.get("/nda")
         assert nda_res.status_code == 200 and "MUTUAL NON-DISCLOSURE AGREEMENT" in nda_res.text
+        bk_page = client.get("/book")
+        assert bk_page.status_code == 200 and "Test SpecGuard live" in bk_page.text
+        bk_post = client.post("/v1/book", json={
+            "track": "coa_stress_test",
+            "full_name": "Rajesh Kulkarni",
+            "work_email": "rajesh@taloja-pharma.example",
+            "company": "Taloja Formulation Unit",
+            "preferred_date": "2027-01-05",
+            "preferred_slot": "Afternoon (2:00 – 5:00 PM IST)",
+            "monthly_coas": "50 – 200 / month",
+        })
+        assert bk_post.status_code == 200 and bk_post.json()["booking"]["booking_id"].startswith("BOOK-")
+        # Unauthenticated GET /v1/bookings must be rejected (401)
+        assert client.get("/v1/bookings").status_code == 401
     finally:
         specguard_app.chase_store = orig_store
 
-print("All SpecGuard verifier + silent looser-spec + vendor chase + packet + security tests PASSED!")
+print("All SpecGuard verifier + silent looser-spec + vendor chase + packet + security + booking tests PASSED!")

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book a Live Walkthrough — SpecGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/static/ui.css" />
+  <style>
+    .book-hero { background: var(--ink); color: #fff; padding: 48px 0 68px; }
+    .book-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 500px); gap: 52px; align-items: start; }
+    .book-hero h1 { font-size: clamp(2.2rem, 4.2vw, 3.4rem); line-height: 1.08; }
+    .book-hero .lead { color: #d3dedb; font-size: 1.15rem; margin: 16px 0 26px; max-width: 44ch; }
+    .tracks { display: grid; gap: 12px; }
+    .track-card {
+      text-align: left; width: 100%; background: rgba(255,255,255,0.06); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 16px 18px;
+      cursor: pointer; transition: border-color 0.14s, background 0.14s;
+    }
+    .track-card:hover { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.45); }
+    .track-card.active { background: rgba(18,56,224,0.28); border-color: #6c86ff; box-shadow: 0 0 0 1px #6c86ff; }
+    .track-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .track-card b { font: 700 1.08rem/1.25 var(--display); letter-spacing: -0.015em; }
+    .track-tag { font: 600 0.76rem/1 var(--mono); padding: 4px 8px; border-radius: 99px; background: rgba(255,255,255,0.14); color: #dbeafe; white-space: nowrap; }
+    .track-card p { margin: 4px 0 0; font-size: 0.94rem; color: #c7d5d2; font-weight: 400; line-height: 1.45; }
+    .bring-box { margin-top: 22px; padding: 16px 18px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14); }
+    .bring-box h3 { font-size: 1rem; color: #fff; margin-bottom: 8px; }
+    .bring-box ul { margin: 0; padding-left: 18px; color: #c7d5d2; font-size: 0.94rem; display: grid; gap: 5px; }
+    .trust-pills { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font-size: 0.88rem; color: #a9b8b6; }
+    .trust-pills a { color: #93c5fd; }
+    .slot-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .slot-btn {
+      background: var(--card-2); color: var(--text); border: 1px solid #aebbb5; border-radius: 7px;
+      padding: 9px 8px; font-size: 0.86rem; font-weight: 600; text-align: center; cursor: pointer;
+    }
+    .slot-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+    .slot-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .done-box { display: none; padding: 8px 0; }
+    .done-box h2 { font-size: 1.65rem; color: var(--green); margin-bottom: 8px; }
+    .done-card { background: var(--green-bg); border: 1px solid #9bd9bc; border-radius: 8px; padding: 14px 16px; margin: 14px 0; font-size: 0.95rem; }
+    .done-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .done-acts a { display: inline-flex; align-items: center; padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; text-decoration: none; }
+    .done-acts .primary { background: var(--accent); color: #fff; }
+    .done-acts .ghost { background: #fff; border: 1px solid #aebbb5; color: var(--text); }
+    @media (max-width: 980px) { .book-grid { grid-template-columns: 1fr; gap: 32px; } .slot-pills { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="in">
+    <a href="/" class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>SpecGuard AI</a>
+    <div style="margin-left:auto; display:flex; gap:18px; align-items:center;">
+      <a href="/" class="top-link">Live Workbench</a>
+      <a href="/security" class="top-link">Security &amp; NDA</a>
+    </div>
+  </div></header>
+
+  <main>
+    <section class="book-hero"><div class="in book-grid">
+      <div>
+        <h1>Test SpecGuard live on your messiest supplier CoA.</h1>
+        <p class="lead">Skip the slide deck. Pick a 15-minute walkthrough track, bring one redacted supplier CoA, and see deterministic verification + vendor chasing run live.</p>
+
+        <div class="tracks" role="radiogroup" aria-label="Walkthrough track">
+          <button type="button" class="track-card active" data-track="coa_stress_test" onclick="pickTrack(this)">
+            <div class="track-top"><b>1. Incoming CoA &amp; Vendor Spec Trap Stress Test</b><span class="track-tag">15 MIN LIVE</span></div>
+            <p>Bring 1 redacted supplier PDF + your internal RMS limits. Watch <code>% ↔ ppm</code> conversion, silent looser-spec flags, and OOT checks run live.</p>
+          </button>
+          <button type="button" class="track-card" data-track="vendor_chase_loop" onclick="pickTrack(this)">
+            <div class="track-top"><b>2. Vendor Follow-Up &amp; Zero-Login Revision Loop</b><span class="track-tag">IQC WORKFLOW</span></div>
+            <p>See how open CoA gaps, missing Nitrosamine/BSE declarations, and supplier chases move out of Excel &amp; WhatsApp into one tracked queue.</p>
+          </button>
+          <button type="button" class="track-card" data-track="shadow_pilot" onclick="pickTrack(this)">
+            <div class="track-top"><b>3. 7-Day Parallel Shadow Pilot Setup</b><span class="track-tag">ZERO ERP LOCK-IN</span></div>
+            <p>Run 10–20 historical or incoming CoAs alongside your existing Excel/LIMS workflow to prove zero false passes before committing.</p>
+          </button>
+        </div>
+
+        <div class="bring-box">
+          <h3>What to bring (optional — zero prep required)</h3>
+          <ul>
+            <li>1 supplier CoA PDF or mobile scan (black out plant &amp; supplier name if you prefer).</li>
+            <li>Your internal RMS limits for that material (Word, PDF, Excel, or just read them on the call).</li>
+          </ul>
+        </div>
+
+        <div class="trust-pills">
+          <span>✓ Zero model training</span>
+          <span>✓ Auto-delete PDF mode</span>
+          <span>✓ <a href="/nda" target="_blank">Pre-signed 1-Page Mutual NDA ↗</a></span>
+          <span>✓ <a href="/security">Security architecture</a></span>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div id="bookingFormWrap">
+          <h2 style="font-size:1.55rem; margin-bottom:4px;">Book your 15-min walkthrough</h2>
+          <p style="margin:0 0 18px; color:var(--muted); font-size:0.95rem;">Direct with the founder (Sumit Saxena, Navi Mumbai) — no sales script.</p>
+
+          <div id="calLinkWrap" style="display:none; margin-bottom:16px; padding:12px 14px; background:var(--accent-bg); border-radius:8px;">
+            <a id="calDirectLink" href="#" target="_blank" style="font-weight:700; color:var(--accent);">Pick an exact calendar slot directly ↗</a>
+            <div style="font-size:0.86rem; color:var(--text-2); margin-top:2px;">Or leave your preferred window below and I'll send a calendar invite.</div>
+          </div>
+
+          <div class="row" style="margin-bottom:12px;">
+            <div class="col"><label for="bkName">Your name *</label><input id="bkName" type="text" placeholder="e.g. Rajesh Kulkarni" required /></div>
+            <div class="col"><label for="bkEmail">Work email *</label><input id="bkEmail" type="text" placeholder="rajesh@plantpharma.com" required /></div>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <div class="col"><label for="bkCompany">Plant / Company</label><input id="bkCompany" type="text" placeholder="e.g. Taloja / Ankleshwar Unit" /></div>
+            <div class="col"><label for="bkPhone">WhatsApp / Phone (optional)</label><input id="bkPhone" type="text" placeholder="+91 98200 00000" /></div>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <div class="col">
+              <label for="bkDate">Preferred day</label>
+              <input id="bkDate" type="date" style="width:100%; height:48px; padding:0 12px; border-radius:6px; border:1px solid #aebbb5; font-size:1rem;" />
+            </div>
+            <div class="col">
+              <label for="bkVol">Monthly incoming CoAs</label>
+              <select id="bkVol">
+                <option value="Under 50 / month">Under 50 / month</option>
+                <option value="50 – 200 / month" selected>50 – 200 / month</option>
+                <option value="200 – 500 / month">200 – 500 / month</option>
+                <option value="500+ / month">500+ / month</option>
+                <option value="GMP Consultant / Multiple plants">GMP Consultant (multiple plants)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label>Preferred IST time window</label>
+            <div class="slot-pills">
+              <button type="button" class="slot-btn" data-slot="Morning (10:00 AM – 12:30 PM IST)" onclick="pickSlot(this)">Morning<br/><span style="font-weight:400;font-size:0.78rem;">10–12:30 IST</span></button>
+              <button type="button" class="slot-btn active" data-slot="Afternoon (2:00 – 5:00 PM IST)" onclick="pickSlot(this)">Afternoon<br/><span style="font-weight:400;font-size:0.78rem;">2–5 PM IST</span></button>
+              <button type="button" class="slot-btn" data-slot="Evening (5:00 – 7:00 PM IST)" onclick="pickSlot(this)">Evening<br/><span style="font-weight:400;font-size:0.78rem;">5–7 PM IST</span></button>
+            </div>
+          </div>
+          <div style="margin-bottom:4px;">
+            <label for="bkNotes">What document or headache should we test? (optional)</label>
+            <textarea id="bkNotes" rows="2" style="font-family:var(--sans); font-size:0.95rem;" placeholder="e.g. Messy scanned API/excipient CoAs, unit conversions, or vendor follow-up tracking"></textarea>
+          </div>
+          <button id="bookBtn" class="btn-wide" onclick="submitBooking()">Request 15-min walkthrough</button>
+          <div id="bookErr" class="status-msg err"></div>
+          <div style="margin-top:12px; font-size:0.86rem; color:var(--muted); text-align:center;">
+            Want to test immediately without talking first? <a href="/" style="color:var(--accent); font-weight:600;">Open the live workbench →</a>
+          </div>
+        </div>
+
+        <div id="bookingDoneWrap" class="done-box">
+          <h2>Walkthrough requested ✓</h2>
+          <p style="margin:0; color:var(--text-2);">We've logged your request and will send a calendar invite to <strong id="doneEmail"></strong> shortly.</p>
+          <div class="done-card">
+            <div><strong>Reference:</strong> <code id="doneId"></code></div>
+            <div><strong>Track:</strong> <span id="doneTrack"></span></div>
+            <div><strong>Preferred slot:</strong> <span id="doneSlot"></span></div>
+          </div>
+          <div class="done-acts">
+            <a id="doneMailto" class="primary" href="#">Send redacted CoA by email ↗</a>
+            <a class="ghost" href="/nda" target="_blank">Print 1-Page Mutual NDA ↗</a>
+            <a class="ghost" href="/">Try Live Workbench</a>
+          </div>
+        </div>
+      </div>
+    </div></section>
+  </main>
+
+  <footer class="foot"><div class="in">SpecGuard AI · Navi Mumbai, India · <a href="/" style="color:#fff;">Workbench</a> · <a href="/security" style="color:#fff;">Security &amp; Trust</a> · <a href="/nda" target="_blank" style="color:#fff;">1-Page Mutual NDA</a></div></footer>
+
+  <script>
+    const CALENDAR_URL = __CALENDAR_URL__;
+    if (CALENDAR_URL) {
+      document.getElementById("calLinkWrap").style.display = "block";
+      document.getElementById("calDirectLink").href = CALENDAR_URL;
+    }
+
+    // Default preferred date to next weekday
+    (function setDefaultDate() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+      if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+      document.getElementById("bkDate").value = d.toISOString().slice(0, 10);
+    })();
+
+    let selectedTrack = "coa_stress_test";
+    let selectedSlot = "Afternoon (2:00 – 5:00 PM IST)";
+    const trackNames = {
+      coa_stress_test: "Incoming CoA & Vendor Spec Trap Stress Test (15 min)",
+      vendor_chase_loop: "Vendor Follow-Up & Zero-Login Revision Loop",
+      shadow_pilot: "7-Day Parallel Shadow Pilot Setup",
+    };
+
+    function pickTrack(btn) {
+      selectedTrack = btn.dataset.track;
+      document.querySelectorAll(".track-card").forEach(b => b.classList.toggle("active", b === btn));
+    }
+
+    function pickSlot(btn) {
+      selectedSlot = btn.dataset.slot;
+      document.querySelectorAll(".slot-btn").forEach(b => b.classList.toggle("active", b === btn));
+    }
+
+    async function submitBooking() {
+      const err = document.getElementById("bookErr");
+      err.textContent = "";
+      const btn = document.getElementById("bookBtn");
+      const fullName = document.getElementById("bkName").value.trim();
+      const workEmail = document.getElementById("bkEmail").value.trim();
+      if (fullName.length < 2) { err.textContent = "Please enter your name."; return; }
+      if (!workEmail.includes("@")) { err.textContent = "Please enter a valid work email."; return; }
+
+      btn.disabled = true;
+      try {
+        const res = await fetch("/v1/book", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            track: selectedTrack,
+            full_name: fullName,
+            work_email: workEmail,
+            company: document.getElementById("bkCompany").value.trim(),
+            phone: document.getElementById("bkPhone").value.trim(),
+            preferred_date: document.getElementById("bkDate").value,
+            preferred_slot: selectedSlot,
+            monthly_coas: document.getElementById("bkVol").value,
+            notes: document.getElementById("bkNotes").value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not submit booking.");
+        const bk = data.booking;
+        document.getElementById("bookingFormWrap").style.display = "none";
+        document.getElementById("bookingDoneWrap").style.display = "block";
+        document.getElementById("doneId").textContent = bk.booking_id;
+        document.getElementById("doneEmail").textContent = bk.work_email;
+        document.getElementById("doneTrack").textContent = trackNames[bk.track] || bk.track;
+        document.getElementById("doneSlot").textContent = `${bk.preferred_date || "Flexible"} · ${bk.preferred_slot}`;
+        const subj = encodeURIComponent(`SpecGuard Walkthrough (${bk.booking_id}) — ${bk.company || bk.full_name}`);
+        const body = encodeURIComponent(
+          `Hi Sumit,\n\nI just requested a 15-min SpecGuard walkthrough (${bk.booking_id}).\nTrack: ${trackNames[bk.track] || bk.track}\nPreferred: ${bk.preferred_date} · ${bk.preferred_slot}\n\nAttaching a redacted sample CoA (optional).\n\nRegards,\n${bk.full_name}`
+        );
+        document.getElementById("doneMailto").href = `mailto:sumits1773@gmail.com?subject=${subj}&body=${body}`;
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

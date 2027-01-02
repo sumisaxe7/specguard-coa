@@ -233,6 +233,21 @@ class ChaseStore:
                     events_json TEXT DEFAULT '[]'
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS demo_bookings (
+                    booking_id TEXT PRIMARY KEY,
+                    track TEXT NOT NULL,
+                    full_name TEXT NOT NULL,
+                    work_email TEXT NOT NULL,
+                    company TEXT DEFAULT '',
+                    phone TEXT DEFAULT '',
+                    preferred_date TEXT DEFAULT '',
+                    preferred_slot TEXT DEFAULT '',
+                    monthly_coas TEXT DEFAULT '',
+                    notes TEXT DEFAULT '',
+                    created_at_ist TEXT NOT NULL
+                )
+            """)
 
     def seed_demo_if_empty(self, spec: Dict[str, Any], demo_coa: Dict[str, Any], demo_report: Dict[str, Any]) -> None:
         """Seeds 1 realistic aged open chase + matching AUD-DEMO-01 disposition packet on fresh or upgraded DB."""
@@ -656,4 +671,56 @@ class ChaseStore:
         with self._connect() as conn:
             rows = conn.execute("SELECT audit_id FROM batch_packets").fetchall()
         return {str(r[0]) for r in rows}
+
+    # ---------------- WALKTHROUGH / DEMO BOOKINGS ----------------
+
+    def create_booking(
+        self,
+        *,
+        track: str,
+        full_name: str,
+        work_email: str,
+        company: str = "",
+        phone: str = "",
+        preferred_date: str = "",
+        preferred_slot: str = "",
+        monthly_coas: str = "",
+        notes: str = "",
+    ) -> Dict[str, Any]:
+        now = _now_utc()
+        booking_id = f"BOOK-{now.strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        ist_now = _fmt_ist(now)
+        rec = {
+            "booking_id": booking_id,
+            "track": (track or "coa_stress_test").strip(),
+            "full_name": full_name.strip(),
+            "work_email": work_email.strip(),
+            "company": company.strip(),
+            "phone": phone.strip(),
+            "preferred_date": preferred_date.strip(),
+            "preferred_slot": preferred_slot.strip(),
+            "monthly_coas": monthly_coas.strip(),
+            "notes": notes.strip(),
+            "created_at_ist": ist_now,
+        }
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO demo_bookings (
+                    booking_id, track, full_name, work_email, company, phone,
+                    preferred_date, preferred_slot, monthly_coas, notes, created_at_ist
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec["booking_id"], rec["track"], rec["full_name"], rec["work_email"],
+                    rec["company"], rec["phone"], rec["preferred_date"], rec["preferred_slot"],
+                    rec["monthly_coas"], rec["notes"], rec["created_at_ist"],
+                ),
+            )
+        return rec
+
+    def list_bookings(self) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM demo_bookings ORDER BY created_at_ist DESC").fetchall()
+        return [dict(r) for r in rows]
 

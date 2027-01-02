@@ -6,6 +6,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -240,6 +241,18 @@ class ChaseRevisedSubmitRequest(BaseModel):
     ephemeral_mode: bool = False
 
 
+class DemoBookingRequest(BaseModel):
+    track: str = "coa_stress_test"
+    full_name: str
+    work_email: str
+    company: str = ""
+    phone: str = ""
+    preferred_date: str = ""
+    preferred_slot: str = "Afternoon (2:00 – 5:00 PM IST)"
+    monthly_coas: str = ""
+    notes: str = ""
+
+
 class SpecUpdateRequest(BaseModel):
     spec_id: str
     material_name: str
@@ -305,6 +318,45 @@ def security_page():
 @app.get("/nda", response_class=HTMLResponse)
 def nda_page():
     return HTMLResponse((BASE_DIR / "static" / "nda.html").read_text(encoding="utf-8"))
+
+
+@app.get("/book", response_class=HTMLResponse)
+def book_walkthrough_page():
+    html_txt = (BASE_DIR / "static" / "book.html").read_text(encoding="utf-8")
+    cal_url = (os.environ.get("BOOKING_CALENDAR_URL") or "").strip()
+    html_txt = html_txt.replace("__CALENDAR_URL__", json.dumps(cal_url))
+    return HTMLResponse(html_txt)
+
+
+@app.post("/v1/book")
+def create_walkthrough_booking(req: DemoBookingRequest):
+    name = (req.full_name or "").strip()
+    email = (req.work_email or "").strip()
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your name.")
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid work email.")
+    booking = chase_store.create_booking(
+        track=req.track,
+        full_name=name,
+        work_email=email,
+        company=req.company,
+        phone=req.phone,
+        preferred_date=req.preferred_date,
+        preferred_slot=req.preferred_slot,
+        monthly_coas=req.monthly_coas,
+        notes=req.notes,
+    )
+    return {"status": "BOOKED", "booking": booking}
+
+
+@app.get("/v1/bookings")
+def list_walkthrough_bookings(request: Request):
+    expected = (os.environ.get("SPECGUARD_ADMIN_TOKEN") or "").strip()
+    provided = (request.headers.get("X-Admin-Token") or request.query_params.get("token") or "").strip()
+    if not expected or provided != expected:
+        raise HTTPException(status_code=401, detail="Admin token required.")
+    return {"bookings": chase_store.list_bookings()}
 
 
 @app.get("/v1/packets/{audit_id}", response_class=HTMLResponse)
