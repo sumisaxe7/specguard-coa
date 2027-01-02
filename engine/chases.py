@@ -526,9 +526,8 @@ class ChaseStore:
                 filtered = [c for c in all_items if c["chase_status"] == status_filter]
         else:
             filtered = all_items
-        # Sort open / revised first, then resolved; within open, oldest (highest age_hours) first
-        order = {"revised_received": 0, "escalated": 1, "reminded": 2, "awaiting_vendor": 3, "resolved": 4}
-        filtered.sort(key=lambda c: (order.get(c["chase_status"], 3), -c["age_hours"] if c["chase_status"] != "resolved" else 0))
+        # Active (open / revised) chases first, resolved at bottom; newest (latest) first within each group
+        filtered.sort(key=lambda c: 1 if c["chase_status"] == "resolved" else 0)
         return {"summary": summary, "chases": filtered}
 
     def mark_reminded(self, case_id: str, actor: str, channel: str = "email") -> Optional[Dict[str, Any]]:
