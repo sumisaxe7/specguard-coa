@@ -26,7 +26,10 @@ PARAM_SYNONYMS: Dict[str, List[str]] = {
     "lod": ["loss on drying", "lod", "moisture", "water content", "water by kf", "karl fischer", "kf moisture", "water"],
     "heavy_metals": ["heavy metals", "heavy metal", "lead", "pb", "elemental impurities"],
     "total_impurities": ["total impurities", "total of other impurities", "related substances", "total related substances", "impurities", "organic impurities"],
-    "residue_on_ignition": ["residue on ignition", "roi", "sulphated ash", "sulfated ash", "ash content", "non-volatile residue"],
+    "residue_on_ignition": [
+        "residue on ignition", "roi", "sulphated ash", "sulfated ash", "ash content",
+        "non-volatile residue", "evaporation residue", "residue after evaporation", "residue on evaporation",
+    ],
     "ph": ["ph", "ph (1% solution)", "ph (5% solution)", "ph (10% slurry)", "ph value", "acidity / alkalinity"],
     "melting_point": ["melting point", "melting range", "mp"],
     "microbial_tamc": ["tamc", "total aerobic microbial count", "microbial count", "total plate count", "tpc"],
@@ -61,8 +64,12 @@ def canonicalize_param(name: str) -> str:
             clean,
         ))
     )
+    # "Solubility in water" / "Water soluble substances" are solubility tests, NOT moisture/LOD!
+    is_water_solubility = bool(re.search(r"\b(?:solub\w*\s+in\s+water|water[\s-]+solub\w*)\b", clean))
     for canon, aliases in PARAM_SYNONYMS.items():
         if canon == "total_impurities" and is_individual_impurity:
+            continue
+        if canon == "lod" and is_water_solubility:
             continue
         for alias in aliases:
             # Whole words only: a bare substring test read "physical appearance" as "ph".
@@ -155,8 +162,12 @@ def _parse_iso_date(raw: Optional[str]) -> Optional[date]:
     if not raw:
         return None
     s = re.sub(r"\s+", " ", str(raw).strip())
+    # Normalize dotted month abbreviations like "Apr.03, 2020" -> "Apr 03, 2020"
+    s = re.sub(r"\b([A-Za-z]{3})\.\s*", r"\1 ", s)
     for fmt in (
         "%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y/%m/%d",
+        "%d-%b-%Y", "%d/%b/%Y", "%d %b %Y", "%d-%B-%Y", "%d/%B/%Y", "%d %B %Y",
+        "%b %d, %Y", "%B %d, %Y", "%b %d %Y", "%B %d %Y",
         "%b-%y", "%b %y", "%b-%Y", "%b %Y", "%B-%Y", "%B %Y", "%B-%y", "%B %y",
         "%m/%Y", "%m-%Y",
     ):
@@ -476,9 +487,12 @@ def verify_coa_against_spec(
         if min_v is not None or max_v is not None:
             num, parsed_unit = parse_numeric_value(raw_res)
             eff_unit = raw_unit or parsed_unit or spec_unit
-            low_raw = raw_res.lower()
-            is_nd = bool(re.fullmatch(r"(?:nd|n\.d\.|not\s+detected|nil|none|absent|bdl|below\s+detection\s+limit)", low_raw))
-            is_qual_pass = bool(re.search(r"\b(complies|passes|pass|conforms|within\s+limit)\b", low_raw))
+            low_raw = re.sub(r"\s*\([a-z0-9]{1,3}\)\s*$", "", raw_res.lower()).strip()
+            is_nd = bool(
+                re.fullmatch(r"(?:nd|n\.d\.|not\s+detected|none\s+detected|nil|none|absent|bdl|below\s+detection\s+limit)", low_raw)
+                or re.search(r"\b(?:no\s+[a-z\s]{1,30}present|none\s+detected|not\s+detected)\b", low_raw)
+            )
+            is_qual_pass = bool(re.search(r"\b(complies|passes|pass|conforms|conform|within\s+limit)\b", low_raw))
             if num is None and is_nd and min_v is None and max_v is not None:
                 num = 0.0
                 eff_unit = spec_unit
@@ -497,6 +511,9 @@ def verify_coa_against_spec(
                 elif is_qual_pass and (v_max is not None or v_min is not None):
                     status = "PASS"
                     reason = f"Qualitative limit test ('{raw_res}') complies with vendor spec ({vendor_spec}) matching internal RMS ({spec_str})."
+                elif is_qual_pass:
+                    status = "REVIEW"
+                    reason = f"Supplier reported qualitative '{raw_res}' with no numeric limit on CoA — QA review required against internal RMS ({spec_str})."
                 else:
                     status = "REVIEW"
                     reason = f"Could not parse numeric value from '{raw_res}'."
@@ -571,7 +588,13 @@ def verify_coa_against_spec(
                             reason += f" Supplier's printed limit ({vendor_spec}) is also looser than internal RMS ({spec_str})."
         elif exp_txt:
             low_res = raw_res.lower()
-            if exp_txt not in low_res and not any(tok in low_res for tok in exp_txt.split()[:2]):
+            low_vspec = vendor_spec.lower()
+            is_text_conform = bool(re.search(r"\b(conform|conforms|complies|pass|passes|meets)\b", low_res))
+            res_ok = exp_txt in low_res or any(tok in low_res for tok in exp_txt.split()[:2])
+            vspec_ok = is_text_conform and (exp_txt in low_vspec or any(tok in low_vspec for tok in exp_txt.split()[:2]))
+            if vspec_ok:
+                reason = f"Result '{raw_res}' conforms to vendor description ('{vendor_spec}'), matching internal spec."
+            elif not res_ok:
                 status = "OOS"
                 reason = f"Text mismatch: expected '{sp.get('expected_text')}', got '{raw_res}'."
 
@@ -587,7 +610,7 @@ def verify_coa_against_spec(
             "parameter": label,
             "internal_spec": spec_str,
             "vendor_spec": vendor_spec,
-            "coa_result": f"{raw_res} {raw_unit}".strip() if raw_unit and raw_unit not in raw_res else raw_res,
+            "coa_result": f"{raw_res} {raw_unit}".strip() if raw_unit and raw_unit.lower() not in raw_res.lower() else raw_res,
             "normalized_value": norm_val,
             "unit": spec_unit,
             "vendor_claim": vendor_claim,

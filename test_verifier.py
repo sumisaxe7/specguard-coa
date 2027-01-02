@@ -73,6 +73,54 @@ assert sl_chk["status"] == "PASS", sl_chk
 ip_chk = next(c for c in long_date_rep["iqc_checks"] if c["category"] == "Pharmacopeia")
 assert ip_chk["status"] == "OOS", ip_chk
 
+# 2c. Global supplier CoA edge cases (Sidley, Spectrum, Thermo Fisher)
+# - Appearance = "Conform" with white description in vendor_spec -> PASS
+# - Sidley dates ("Apr.03, 2020" -> "Apr 02, 2023") parsed for Shelf-Life
+# - Duplicate unit case ("30CFU/g" + "cfu/g") not duplicated
+sidley_coa = {
+    "material_name": "Microcrystalline Cellulose PH101",
+    "supplier_name": "SIDLEY CHEMICAL CO.,LTD",
+    "batch_no": "20200403",
+    "mfg_date": "Apr.03, 2020",
+    "exp_date": "Apr 02, 2023",
+    "pharmacopeia_grade": "USP35-NF30",
+    "tests": [
+        {"parameter": "Appearance", "vendor_spec": "White or almost white, fine powder.", "result": "Conform", "unit": ""},
+        {"parameter": "Water Soluble Substances", "vendor_spec": "≤0.25%", "result": "0.17%", "unit": "%"},
+        {"parameter": "Loss on drying", "vendor_spec": "≤5.0%", "result": "3.6%", "unit": "%"},
+        {"parameter": "PH value", "vendor_spec": "5.5-7.0", "result": "6.7", "unit": ""},
+        {"parameter": "Heavy metal", "vendor_spec": "≤0.001%", "result": "<0.001%", "unit": "%"},
+        {"parameter": "Residue on ignition", "vendor_spec": "≤0.05%", "result": "0.03%", "unit": "%"},
+        {"parameter": "TAMC", "vendor_spec": "≤100cfu/g", "result": "30CFU/g", "unit": "cfu/g"},
+    ],
+}
+sidley_rep = verify_coa_against_spec(sidley_coa, DEFAULT_MASTER_SPECS["mcc_ph102_excipient"], [], {"receipt_date": "2020-05-01"})
+assert sidley_rep["verdict_code"] == "GREEN", (sidley_rep["verdict_code"], sidley_rep["findings"], sidley_rep["iqc_checks"])
+tamc_f = next(f for f in sidley_rep["findings"] if f["key"] == "microbial_tamc")
+assert tamc_f["coa_result"] == "30CFU/g", tamc_f
+assert any(c["category"] == "PO / Shelf-Life" and c["status"] == "PASS" for c in sidley_rep["iqc_checks"]), sidley_rep["iqc_checks"]
+
+# - Thermo Fisher: SOLUBILITY IN WATER must NOT collide with WATER (H2O); EVAPORATION RESIDUE maps to Non-Volatile Residue; 11/Sep/2026 dates parsed
+thermo_etoh = {
+    "material_name": "ETHYL ALCOHOL, ABSOLUTE",
+    "supplier_name": "Thermo Fisher Scientific",
+    "batch_no": "264523",
+    "mfg_date": "11/Sep/2026",
+    "exp_date": "23/Jul/2027",
+    "pharmacopeia_grade": "USP",
+    "tests": [
+        {"parameter": "APPEARANCE", "vendor_spec": "REPORT", "result": "Clear, Colorless liquid", "unit": ""},
+        {"parameter": "ASSAY", "vendor_spec": ">= 99.5", "result": "99.9", "unit": "%"},
+        {"parameter": "SOLUBILITY IN WATER", "vendor_spec": "IN PASS TEST", "result": "PASS TEST", "unit": "PASS/FAIL"},
+        {"parameter": "WATER (H2O)", "vendor_spec": "<= 0.2", "result": "<0.2", "unit": "%"},
+        {"parameter": "EVAPORATION RESIDUE", "vendor_spec": "<= 0.001", "result": "<0.001", "unit": "%"},
+        {"parameter": "ELEMENTAL IMPURITIES", "vendor_spec": "", "result": "NO ELEMENTAL IMPURITIES PRESENT (M)", "unit": ""},
+    ],
+}
+thermo_rep = verify_coa_against_spec(thermo_etoh, DEFAULT_MASTER_SPECS["ipa_pharma_solvent"], [], {"receipt_date": "2026-10-01"})
+assert thermo_rep["verdict_code"] == "GREEN", (thermo_rep["verdict_code"], thermo_rep["findings"], thermo_rep["iqc_checks"])
+assert any(c["category"] == "PO / Shelf-Life" and c["status"] == "PASS" for c in thermo_rep["iqc_checks"]), thermo_rep["iqc_checks"]
+
 # 3. Built-in demos behave as expected
 EXPECTED = {"paracetamol_vendor_trap": ("RED", 0), "mcc_clean_release": ("GREEN", 0), "ipa_unit_conversion_trap": ("RED", 0)}
 for demo_id, (code, missing) in EXPECTED.items():
