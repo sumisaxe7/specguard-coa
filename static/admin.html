@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Founder Admin Console — SpecGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/static/ui.css" />
+  <style>
+    .adm-wrap { padding: 34px 0 64px; }
+    .adm-gate { max-width: 440px; margin: 48px auto; }
+    .adm-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin: 22px 0 18px; }
+    .adm-section { display: none; }
+    .adm-section.active { display: block; }
+    .tbl-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+    .tbl-card table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .tbl-card th, .tbl-card td { padding: 11px 13px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .tbl-card th { background: var(--card-2); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+    .pkt-link { display: inline-block; padding: 5px 10px; border: 1px solid #aebbb5; border-radius: 7px; text-decoration: none; font-weight: 600; color: var(--ink); font-size: 0.84rem; white-space: nowrap; }
+    .pkt-link:hover { border-color: var(--accent); color: var(--accent); }
+    .pill-mini { display: inline-block; padding: 2px 8px; border-radius: 99px; font: 600 0.74rem/1.4 var(--mono); background: var(--card-2); color: var(--text-2); }
+    .pill-mini.demo { background: #dbeafe; color: #1d4ed8; }
+    .pill-mini.signup { background: #dcfce7; color: #15803d; }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="in">
+    <a href="/" class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>SpecGuard Admin</a>
+    <div style="margin-left:auto; display:flex; gap:16px; align-items:center;">
+      <a href="/" class="top-link">Workbench</a>
+      <a href="/login" class="top-link">Client Login</a>
+      <button id="adminLogoutBtn" class="btn-ghost" style="display:none; padding:7px 13px;" onclick="adminLogout()">Sign out</button>
+    </div>
+  </div></header>
+
+  <main class="in adm-wrap">
+    <div id="gateBox" class="sheet adm-gate">
+      <h1 style="font-size:1.65rem; margin-bottom:8px;">SpecGuard Founder Admin</h1>
+      <p style="color:var(--text-2); margin-bottom:18px;">Enter your <code>SPECGUARD_ADMIN_TOKEN</code> to view saved Audit Packets (zero Gemini credits), client signups, and walkthrough bookings.</p>
+      <form onsubmit="submitAdminToken(event)">
+        <label for="admTok" style="display:block; font-size:0.86rem; font-weight:600; margin-bottom:6px;">Admin Token</label>
+        <input id="admTok" type="password" required placeholder="Paste SPECGUARD_ADMIN_TOKEN" style="width:100%; margin-bottom:12px;" />
+        <button type="submit" class="btn-wide">Unlock Admin Console</button>
+        <div id="admErr" style="display:none; margin-top:10px; color:#b91c1c; font-weight:600; font-size:0.9rem;"></div>
+      </form>
+    </div>
+
+    <div id="dashBox" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+        <div>
+          <h1 class="page-title" style="margin:0;">Founder Operations Console</h1>
+          <p style="color:var(--text-2); margin:4px 0 0;">Review all saved CoA verification packets without re-running Gemini, monitor client signups, and track walkthrough bookings.</p>
+        </div>
+        <button class="btn-ghost" onclick="loadOverview()">Refresh</button>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-box blue"><span>Client Workspaces</span><strong id="kTenants">0</strong><small id="kSignups" style="display:block;color:var(--text-2);margin-top:3px;"></small></div>
+        <div class="kpi-box good"><span>Saved Audit Packets</span><strong id="kPackets">0</strong><small style="display:block;color:var(--text-2);margin-top:3px;">Viewable at ₹0 credits</small></div>
+        <div class="kpi-box warn"><span>Walkthrough Bookings</span><strong id="kBookings">0</strong><small style="display:block;color:var(--text-2);margin-top:3px;">From /book page</small></div>
+        <div class="kpi-box"><span>Gemini API / Cache Hits</span><strong id="kApi">0 / 0</strong><small id="kCachedFiles" style="display:block;color:var(--text-2);margin-top:3px;"></small></div>
+      </div>
+
+      <div class="adm-tabs">
+        <button class="chip-btn active" data-sec="packets" onclick="showSec('packets')">Saved Audit Packets</button>
+        <button class="chip-btn" data-sec="tenants" onclick="showSec('tenants')">Client Workspaces</button>
+        <button class="chip-btn" data-sec="bookings" onclick="showSec('bookings')">Walkthrough Bookings</button>
+      </div>
+
+      <section id="sec-packets" class="adm-section active">
+        <div class="tbl-card">
+          <table>
+            <thead><tr><th>Audit ID</th><th>Time (IST)</th><th>Workspace</th><th>Material &amp; Batch</th><th>Supplier</th><th>Verdict</th><th>Mode</th><th>Saved Packet</th></tr></thead>
+            <tbody id="admPacketsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sec-tenants" class="adm-section">
+        <div class="tbl-card">
+          <table>
+            <thead><tr><th>Company / Plant</th><th>Contact &amp; Role</th><th>Email</th><th>Type</th><th>Batches</th><th>Chases</th><th>Custom Specs</th><th>Created</th></tr></thead>
+            <tbody id="admTenantsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sec-bookings" class="adm-section">
+        <div class="tbl-card">
+          <table>
+            <thead><tr><th>ID</th><th>Created</th><th>Name &amp; Company</th><th>Contact</th><th>Track</th><th>Preferred Slot</th><th>Volume / Notes</th></tr></thead>
+            <tbody id="admBookingsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+    function showSec(name) {
+      document.querySelectorAll(".adm-section").forEach(el => el.classList.toggle("active", el.id === "sec-" + name));
+      document.querySelectorAll(".adm-tabs .chip-btn").forEach(b => b.classList.toggle("active", b.dataset.sec === name));
+    }
+
+    async function submitAdminToken(ev) {
+      ev.preventDefault();
+      const err = document.getElementById("admErr");
+      err.style.display = "none";
+      const res = await fetch("/v1/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: document.getElementById("admTok").value.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || "Invalid admin token.";
+        err.style.display = "block";
+        return;
+      }
+      await loadOverview();
+    }
+
+    async function adminLogout() {
+      await fetch("/v1/admin/logout", { method: "POST" });
+      document.getElementById("dashBox").style.display = "none";
+      document.getElementById("gateBox").style.display = "block";
+      document.getElementById("adminLogoutBtn").style.display = "none";
+    }
+
+    async function loadOverview() {
+      const res = await fetch("/v1/admin/overview");
+      if (!res.ok) {
+        document.getElementById("gateBox").style.display = "block";
+        document.getElementById("dashBox").style.display = "none";
+        return;
+      }
+      const d = await res.json();
+      document.getElementById("gateBox").style.display = "none";
+      document.getElementById("dashBox").style.display = "block";
+      document.getElementById("adminLogoutBtn").style.display = "inline-block";
+
+      const st = d.stats || {};
+      document.getElementById("kTenants").textContent = st.total_tenants ?? 0;
+      document.getElementById("kSignups").textContent = `${st.signup_tenants ?? 0} real signup(s)`;
+      document.getElementById("kPackets").textContent = st.total_packets ?? 0;
+      document.getElementById("kBookings").textContent = st.total_bookings ?? 0;
+      document.getElementById("kApi").textContent = `${st.api_calls_logged ?? 0} / ${st.cache_hits_logged ?? 0}`;
+      document.getElementById("kCachedFiles").textContent = `${st.cached_files ?? 0} cached CoA file(s) on disk`;
+
+      const pkts = d.packets || [];
+      document.getElementById("admPacketsBody").innerHTML = !pkts.length
+        ? '<tr><td colspan="8" style="color:var(--muted);">No saved packets yet.</td></tr>'
+        : pkts.map(p => `<tr>
+            <td><code>${esc(p.audit_id)}</code></td>
+            <td>${esc(p.timestamp_ist)}</td>
+            <td><strong>${esc(p.workspace_name || p.tenant_id)}</strong></td>
+            <td><strong>${esc(p.material)}</strong><br/><span style="color:var(--muted);">Batch: ${esc(p.batch_no)}</span></td>
+            <td>${esc(p.supplier)}</td>
+            <td><span class="badge ${p.verdict_code === "GREEN" ? "PASS" : (p.verdict_code === "RED" ? "OOS" : "OOT")}">${esc(p.verdict_code)}</span></td>
+            <td><span class="pill-mini">${esc(p.pdf_retention_mode)}</span></td>
+            <td><a class="pkt-link" href="/v1/packets/${encodeURIComponent(p.audit_id)}" target="_blank">View Packet ↗</a></td>
+          </tr>`).join("");
+
+      const tens = d.tenants || [];
+      document.getElementById("admTenantsBody").innerHTML = !tens.length
+        ? '<tr><td colspan="8" style="color:var(--muted);">No client workspaces yet.</td></tr>'
+        : tens.map(t => `<tr>
+            <td><strong>${esc(t.company_name)}</strong><br/><span style="color:var(--muted);">${esc(t.plant_location || "—")}</span></td>
+            <td>${esc(t.full_name)}<br/><span style="color:var(--muted);">${esc(t.role)}</span></td>
+            <td><code>${esc(t.email)}</code></td>
+            <td><span class="pill-mini ${t.is_demo ? "demo" : "signup"}">${t.is_demo ? "SAMPLE CLIENT" : "SIGNUP"}</span></td>
+            <td>${esc(t.packet_count)}</td>
+            <td>${esc(t.chase_count)}</td>
+            <td>${esc(t.custom_spec_count)}</td>
+            <td>${esc(t.created_at_ist)}</td>
+          </tr>`).join("");
+
+      const bks = d.bookings || [];
+      document.getElementById("admBookingsBody").innerHTML = !bks.length
+        ? '<tr><td colspan="7" style="color:var(--muted);">No walkthrough bookings yet.</td></tr>'
+        : bks.map(b => `<tr>
+            <td><code>${esc(b.booking_id)}</code></td>
+            <td>${esc(b.created_at_ist)}</td>
+            <td><strong>${esc(b.full_name)}</strong><br/><span style="color:var(--muted);">${esc(b.company || "—")}</span></td>
+            <td>${esc(b.work_email)}<br/><span style="color:var(--muted);">${esc(b.phone || "")}</span></td>
+            <td><span class="pill-mini">${esc(b.track)}</span></td>
+            <td>${esc(b.preferred_date || "Flexible")}<br/><span style="color:var(--muted);">${esc(b.preferred_slot || "")}</span></td>
+            <td>${esc(b.monthly_coas || "—")}${b.notes ? `<br/><span style="color:var(--muted);">${esc(b.notes)}</span>` : ""}</td>
+          </tr>`).join("");
+    }
+
+    loadOverview();
+  </script>
+</body>
+</html>

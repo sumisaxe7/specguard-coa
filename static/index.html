@@ -19,12 +19,24 @@
       <button class="tab-btn" data-tab="scorecards" onclick="switchTab('scorecards')">Suppliers</button>
       <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">Audit trail</button>
     </nav>
-    <div style="display:flex; gap:16px; align-items:center;">
+    <div style="display:flex; gap:14px; align-items:center;">
       <a href="/security" class="top-link">Security &amp; NDA</a>
       <a href="/supplier" target="_blank" class="top-link">Supplier portal</a>
-      <a href="/book" style="padding:8px 14px; border-radius:7px; background:var(--accent); color:#fff; font-weight:600; font-size:0.94rem; text-decoration:none; white-space:nowrap;">Book walkthrough</a>
+      <div id="authHeaderSlot" style="display:flex; gap:10px; align-items:center;">
+        <a href="/login" class="top-link" style="font-weight:600;">Client login</a>
+        <a href="/book" style="padding:8px 14px; border-radius:7px; background:var(--accent); color:#fff; font-weight:600; font-size:0.94rem; text-decoration:none; white-space:nowrap;">Book walkthrough</a>
+      </div>
     </div>
   </div></header>
+  <div id="privateWorkspaceBar" style="display:none; background:#eef4ff; border-bottom:1px solid #c7d7fe; color:#1e3a8a; font-size:0.9rem;">
+    <div class="in" style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 24px; flex-wrap:wrap;">
+      <div id="privateWorkspaceText"></div>
+      <div style="display:flex; gap:12px; align-items:center;">
+        <a href="/login" style="color:#1d4ed8; font-weight:600; text-decoration:none;">Switch workspace</a>
+        <button onclick="logoutWorkspace()" style="background:#fff; color:#1e3a8a; border:1px solid #93c5fd; border-radius:6px; padding:4px 10px; font-size:0.84rem; font-weight:600; cursor:pointer;">Sign out</button>
+      </div>
+    </div>
+  </div>
   <main>
 
     <!-- TAB 1: INCOMING IQC WORKBENCH -->
@@ -35,6 +47,11 @@
           <p class="lead">Hand over a supplier’s certificate of analysis. SpecGuard checks every line against your limits, not theirs.</p>
         </div>
         <div class="sheet">
+          <div id="publicSandboxNotice" style="display:none; margin-bottom:14px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; font-size:0.85rem; color:#334155; line-height:1.45;">
+            <strong>Public demo sandbox.</strong> Uploading a confidential supplier CoA?
+            <a href="/signup" style="color:var(--accent); font-weight:600; text-decoration:underline;">Create a free private plant workspace</a>
+            or <a href="/login" style="color:var(--accent); font-weight:600; text-decoration:underline;">try Sample Client Login</a>.
+          </div>
           <label class="drop" id="coaDrop"><input id="coaFile" type="file" accept="application/pdf,.pdf,image/*" aria-label="Supplier certificate, PDF or scan" /><div><b>Drop the certificate here</b><br/><span>PDF, scan or photo. Or click to choose a file.</span></div></label>
           <div class="row" style="margin-top:18px;">
             <div class="col" style="flex:1.25;">
@@ -437,7 +454,53 @@
       document.getElementById(id).classList.remove("open");
     }
 
+    let currentTenant = null;
+
+    async function loadWorkspaceAuth() {
+      try {
+        const res = await fetch("/v1/auth/me");
+        if (!res.ok) return;
+        const data = await res.json();
+        currentTenant = data.authenticated ? data.tenant : null;
+        const slot = document.getElementById("authHeaderSlot");
+        const bar = document.getElementById("privateWorkspaceBar");
+        const barTxt = document.getElementById("privateWorkspaceText");
+        const pubNotice = document.getElementById("publicSandboxNotice");
+        if (currentTenant) {
+          const demoTag = currentTenant.is_demo ? ' <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:#1d4ed8;color:#fff;font-size:0.72rem;font-weight:700;">SAMPLE CLIENT</span>' : "";
+          const loc = currentTenant.plant_location ? ` · ${esc(currentTenant.plant_location)}` : "";
+          barTxt.innerHTML = `<strong>🔒 Private Workspace: ${esc(currentTenant.company_name)}</strong>${loc}${demoTag} — Signed in as <strong>${esc(currentTenant.full_name)}</strong> (${esc(currentTenant.role)})`;
+          bar.style.display = "block";
+          if (pubNotice) pubNotice.style.display = "none";
+          if (slot) {
+            slot.innerHTML = `
+              <span style="font-size:0.86rem; font-weight:600; color:var(--ink); background:#eef4ff; border:1px solid #bfdbfe; padding:6px 10px; border-radius:7px; white-space:nowrap;">🔒 ${esc(currentTenant.company_name)}</span>
+              <a href="/book" style="padding:8px 14px; border-radius:7px; background:var(--accent); color:#fff; font-weight:600; font-size:0.94rem; text-decoration:none; white-space:nowrap;">Book walkthrough</a>
+            `;
+          }
+          const revInp = document.getElementById("reviewerInput");
+          if (revInp) revInp.value = `${currentTenant.full_name} (${currentTenant.role})`;
+        } else {
+          bar.style.display = "none";
+          if (pubNotice) pubNotice.style.display = "block";
+          if (slot) {
+            slot.innerHTML = `
+              <a href="/login" class="top-link" style="font-weight:600; white-space:nowrap;">Client login</a>
+              <a href="/signup" style="padding:7px 12px; border-radius:7px; border:1px solid #aebbb5; color:var(--ink); font-weight:600; font-size:0.9rem; text-decoration:none; white-space:nowrap;">Private signup</a>
+              <a href="/book" style="padding:8px 14px; border-radius:7px; background:var(--accent); color:#fff; font-weight:600; font-size:0.94rem; text-decoration:none; white-space:nowrap;">Book walkthrough</a>
+            `;
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function logoutWorkspace() {
+      await fetch("/v1/auth/logout", { method: "POST" });
+      window.location.href = "/";
+    }
+
     async function init() {
+      await loadWorkspaceAuth();
       await loadSpecs();
       await loadDemos();
       await loadChases();

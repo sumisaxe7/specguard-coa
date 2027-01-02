@@ -16,6 +16,20 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from engine.auth import (
+    DEMO_CLIENT_COMPANY,
+    DEMO_CLIENT_EMAIL,
+    DEMO_CLIENT_LOCATION,
+    DEMO_CLIENT_NAME,
+    DEMO_CLIENT_PASSWORD,
+    DEMO_CLIENT_ROLE,
+    DEMO_CLIENT_TENANT_ID,
+    PUBLIC_TENANT_ID,
+    generate_token,
+    hash_password,
+    verify_password,
+)
+
 
 IST_TZ = timezone(timedelta(hours=5, minutes=30))
 
@@ -248,6 +262,41 @@ class ChaseStore:
                     created_at_ist TEXT NOT NULL
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS tenants (
+                    tenant_id TEXT PRIMARY KEY,
+                    company_name TEXT NOT NULL,
+                    plant_location TEXT DEFAULT '',
+                    email TEXT UNIQUE NOT NULL,
+                    full_name TEXT NOT NULL,
+                    role TEXT DEFAULT 'QA Head',
+                    password_hash TEXT NOT NULL,
+                    is_demo INTEGER NOT NULL DEFAULT 0,
+                    created_at_ist TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    created_at_utc TEXT NOT NULL,
+                    expires_at_utc TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS tenant_specs (
+                    tenant_id TEXT NOT NULL,
+                    spec_id TEXT NOT NULL,
+                    spec_json TEXT NOT NULL,
+                    updated_at_ist TEXT NOT NULL,
+                    PRIMARY KEY (tenant_id, spec_id)
+                )
+            """)
+            # Lightweight in-place schema migration for existing DBs
+            for tbl in ("vendor_chases", "batch_packets"):
+                cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+                if "tenant_id" not in cols:
+                    conn.execute(f"ALTER TABLE {tbl} ADD COLUMN tenant_id TEXT NOT NULL DEFAULT '{PUBLIC_TENANT_ID}'")
 
     def seed_demo_if_empty(self, spec: Dict[str, Any], demo_coa: Dict[str, Any], demo_report: Dict[str, Any]) -> None:
         """Seeds 1 realistic aged open chase + matching AUD-DEMO-01 disposition packet on fresh or upgraded DB."""
@@ -395,6 +444,7 @@ class ChaseStore:
         due_hours: int = 48,
         notes: str = "",
         case_id_override: Optional[str] = None,
+        tenant_id: str = PUBLIC_TENANT_ID,
     ) -> Dict[str, Any]:
         now = _now_utc()
         case_id = case_id_override or f"CHASE-{now.strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
@@ -404,15 +454,16 @@ class ChaseStore:
             conn.execute(
                 """
                 INSERT INTO vendor_chases (
-                    case_id, audit_id, spec_id, material_name, spec_code, batch_no,
+                    case_id, tenant_id, audit_id, spec_id, material_name, spec_code, batch_no,
                     supplier_name, supplier_email, supplier_whatsapp,
                     issue_summary_json, initial_snapshot_json,
                     email_subject, email_body, whatsapp_text,
                     chase_status, created_by, created_at_utc, created_at_ist, due_at_utc, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     case_id,
+                    tenant_id or PUBLIC_TENANT_ID,
                     audit_id or "",
                     spec_id,
                     material_name,
@@ -451,9 +502,15 @@ class ChaseStore:
             ).fetchall()
         return self._hydrate(row, [dict(r) for r in ev_rows])
 
-    def list_chases(self, status_filter: Optional[str] = None) -> Dict[str, Any]:
+    def list_chases(self, status_filter: Optional[str] = None, tenant_id: Optional[str] = PUBLIC_TENANT_ID) -> Dict[str, Any]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM vendor_chases ORDER BY created_at_utc DESC").fetchall()
+            if tenant_id is None:
+                rows = conn.execute("SELECT * FROM vendor_chases ORDER BY created_at_utc DESC").fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM vendor_chases WHERE tenant_id = ? ORDER BY created_at_utc DESC",
+                    (tenant_id,),
+                ).fetchall()
         all_items = [self._hydrate(r) for r in rows]
         summary = {
             "total": len(all_items),
@@ -562,6 +619,7 @@ class ChaseStore:
         report: Dict[str, Any],
         doc_sha256: str,
         pdf_retention_mode: str = "ephemeral_purged",
+        tenant_id: str = PUBLIC_TENANT_ID,
     ) -> None:
         audit_id = str(audit.get("audit_id") or "").strip()
         if not audit_id:
@@ -592,13 +650,14 @@ class ChaseStore:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO batch_packets (
-                    audit_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                    audit_id, tenant_id, spec_id, material_name, spec_code, batch_no, supplier_name,
                     doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
                     created_at_ist, coa_json, spec_json, report_json, e_signature_json, events_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     audit_id,
+                    tenant_id or PUBLIC_TENANT_ID,
                     str(spec.get("spec_id") or audit.get("spec_id") or ""),
                     str(coa.get("material_name") or spec.get("material_name") or audit.get("material") or "Raw Material"),
                     str(spec.get("spec_code") or ""),
@@ -648,14 +707,15 @@ class ChaseStore:
             pkt["e_signature"] = json.loads(pkt.pop("e_signature_json")) if pkt.get("e_signature_json") else None
             pkt["events"] = json.loads(pkt.pop("events_json") or "[]")
 
-            # Pull any vendor chases linked by audit_id, revised_audit_id, or matching batch_no + spec_id
+            # Pull any vendor chases linked by audit_id, revised_audit_id, or matching batch_no + spec_id within same tenant
+            pkt_tid = pkt.get("tenant_id") or PUBLIC_TENANT_ID
             chase_rows = conn.execute(
                 """
                 SELECT * FROM vendor_chases
-                WHERE audit_id = ? OR revised_audit_id = ? OR (batch_no = ? AND spec_id = ?)
+                WHERE tenant_id = ? AND (audit_id = ? OR revised_audit_id = ? OR (batch_no = ? AND spec_id = ?))
                 ORDER BY created_at_utc ASC
                 """,
-                (audit_id, audit_id, pkt["batch_no"], pkt["spec_id"]),
+                (pkt_tid, audit_id, audit_id, pkt["batch_no"], pkt["spec_id"]),
             ).fetchall()
             linked_chases: List[Dict[str, Any]] = []
             for cr in chase_rows:
@@ -667,10 +727,401 @@ class ChaseStore:
             pkt["linked_chases"] = linked_chases
             return pkt
 
-    def list_packet_ids(self) -> set[str]:
+    def list_packet_ids(self, tenant_id: Optional[str] = None) -> set[str]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT audit_id FROM batch_packets").fetchall()
+            if tenant_id is None:
+                rows = conn.execute("SELECT audit_id FROM batch_packets").fetchall()
+            else:
+                rows = conn.execute("SELECT audit_id FROM batch_packets WHERE tenant_id = ?", (tenant_id,)).fetchall()
         return {str(r[0]) for r in rows}
+
+    def list_packets(self, tenant_id: Optional[str] = None, limit: int = 80) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            if tenant_id is None:
+                rows = conn.execute(
+                    """
+                    SELECT audit_id, tenant_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                           doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                           created_at_ist, report_json, e_signature_json
+                    FROM batch_packets
+                    ORDER BY created_at_ist DESC
+                    LIMIT ?
+                    """,
+                    (int(limit),),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT audit_id, tenant_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                           doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                           created_at_ist, report_json, e_signature_json
+                    FROM batch_packets
+                    WHERE tenant_id = ?
+                    ORDER BY created_at_ist DESC
+                    LIMIT ?
+                    """,
+                    (tenant_id, int(limit)),
+                ).fetchall()
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            rep = json.loads(d.pop("report_json") or "{}")
+            cnts = rep.get("counts") or {}
+            esig = json.loads(d.pop("e_signature_json")) if d.get("e_signature_json") else None
+            out.append({
+                "audit_id": d["audit_id"],
+                "tenant_id": d["tenant_id"],
+                "timestamp_ist": d["created_at_ist"],
+                "source": d["source"],
+                "reviewer": d["reviewer"],
+                "spec_id": d["spec_id"],
+                "material": d["material_name"],
+                "supplier": d["supplier_name"],
+                "batch_no": d["batch_no"],
+                "doc_sha256": d["doc_sha256"],
+                "verdict": d["verdict"],
+                "verdict_code": d["verdict_code"],
+                "oos": cnts.get("oos", 0),
+                "oot": cnts.get("oot", 0),
+                "pdf_retention_mode": d["pdf_retention_mode"],
+                "e_signature": esig,
+                "has_packet": True,
+            })
+        return out
+
+    # ---------------- MULTI-TENANT CLIENT WORKSPACES & SESSIONS ----------------
+
+    @staticmethod
+    def _safe_tenant(row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "tenant_id": row["tenant_id"],
+            "company_name": row["company_name"],
+            "plant_location": row["plant_location"] or "",
+            "email": row["email"],
+            "full_name": row["full_name"],
+            "role": row["role"] or "QA Head",
+            "is_demo": bool(row["is_demo"]),
+            "created_at_ist": row["created_at_ist"],
+        }
+
+    def ensure_demo_client(
+        self,
+        spec: Dict[str, Any],
+        demo_coa: Dict[str, Any],
+        demo_report: Dict[str, Any],
+        clean_spec: Optional[Dict[str, Any]] = None,
+        clean_coa: Optional[Dict[str, Any]] = None,
+        clean_report: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Seeds the pre-populated Sample Enterprise Client workspace (Taloja Formulations Pvt. Ltd.)."""
+        ist_now = _fmt_ist()
+        with self._connect() as conn:
+            exists = conn.execute("SELECT 1 FROM tenants WHERE tenant_id = ?", (DEMO_CLIENT_TENANT_ID,)).fetchone()
+            if not exists:
+                conn.execute(
+                    """
+                    INSERT INTO tenants (
+                        tenant_id, company_name, plant_location, email, full_name, role,
+                        password_hash, is_demo, created_at_ist
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+                    """,
+                    (
+                        DEMO_CLIENT_TENANT_ID,
+                        DEMO_CLIENT_COMPANY,
+                        DEMO_CLIENT_LOCATION,
+                        DEMO_CLIENT_EMAIL.lower(),
+                        DEMO_CLIENT_NAME,
+                        DEMO_CLIENT_ROLE,
+                        hash_password(DEMO_CLIENT_PASSWORD),
+                        ist_now,
+                    ),
+                )
+
+            # Seed 1 private customized Master Spec exclusively inside the sample client workspace
+            custom_spec = json.loads(json.dumps(spec))
+            custom_spec["spec_id"] = "tfpl_paracetamol_strict"
+            custom_spec["material_name"] = "Paracetamol API — Plant 2 Strict Export Spec"
+            custom_spec["spec_code"] = "MS-TFPL-014 (Plant 2 Strict)"
+            custom_spec["approved_by"] = f"{DEMO_CLIENT_NAME}, {DEMO_CLIENT_COMPANY}"
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO tenant_specs (tenant_id, spec_id, spec_json, updated_at_ist)
+                VALUES (?, ?, ?, ?)
+                """,
+                (DEMO_CLIENT_TENANT_ID, custom_spec["spec_id"], json.dumps(custom_spec, ensure_ascii=False), ist_now),
+            )
+
+            # Seed 1 private open vendor chase + 2 saved disposition packets (1 RED held + 1 GREEN released)
+            has_chase = conn.execute("SELECT 1 FROM vendor_chases WHERE case_id = 'CHASE-TFPL-01'").fetchone()
+            created_dt = _now_utc() - timedelta(hours=18)
+            due_dt = created_dt + timedelta(hours=48)
+            if not has_chase:
+                tpl = demo_report.get("chase_templates") or {}
+                snapshot = {
+                    "findings": [f for f in (demo_report.get("findings") or []) if f.get("status") != "PASS"],
+                    "iqc_checks": [c for c in (demo_report.get("iqc_checks") or []) if c.get("status") != "PASS"],
+                }
+                conn.execute(
+                    """
+                    INSERT INTO vendor_chases (
+                        case_id, tenant_id, audit_id, spec_id, material_name, spec_code, batch_no,
+                        supplier_name, supplier_email, supplier_whatsapp,
+                        issue_summary_json, initial_snapshot_json,
+                        email_subject, email_body, whatsapp_text,
+                        chase_status, created_by, created_at_utc, created_at_ist, due_at_utc, notes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "CHASE-TFPL-01",
+                        DEMO_CLIENT_TENANT_ID,
+                        "AUD-TFPL-01",
+                        spec.get("spec_id", "paracetamol_api_usp"),
+                        demo_coa.get("material_name") or "Paracetamol API",
+                        "MS-TFPL-014 (Plant 2 Strict)",
+                        demo_coa.get("batch_no") or "PARA-26-132",
+                        demo_coa.get("supplier_name") or "Deccan Organics Pvt. Ltd.",
+                        "qa-dispatch@deccanorganics.example",
+                        "+91 98200 11223",
+                        json.dumps(tpl.get("issue_summary") or [], ensure_ascii=False),
+                        json.dumps(snapshot, ensure_ascii=False),
+                        tpl.get("subject") or "",
+                        tpl.get("email_body") or "",
+                        tpl.get("whatsapp_text") or "",
+                        "awaiting_vendor",
+                        f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                        created_dt.isoformat(),
+                        _fmt_ist(created_dt),
+                        due_dt.isoformat(),
+                        "Plant 2 incoming dock quarantine — awaiting corrected CoA & ICH Q3D declaration.",
+                    ),
+                )
+                conn.execute(
+                    "INSERT INTO chase_events (case_id, event_type, actor, detail, created_at_ist) VALUES (?, ?, ?, ?, ?)",
+                    (
+                        "CHASE-TFPL-01",
+                        "created",
+                        f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                        "Quarantined Batch PARA-26-132 on Plant 2 GRN dock — vendor chase dispatched.",
+                        _fmt_ist(created_dt),
+                    ),
+                )
+
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO batch_packets (
+                    audit_id, tenant_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                    doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                    created_at_ist, coa_json, spec_json, report_json, e_signature_json, events_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "AUD-TFPL-01",
+                    DEMO_CLIENT_TENANT_ID,
+                    spec.get("spec_id", "paracetamol_api_usp"),
+                    demo_coa.get("material_name") or "Paracetamol API",
+                    "MS-TFPL-014 (Plant 2 Strict)",
+                    demo_coa.get("batch_no") or "PARA-26-132",
+                    demo_coa.get("supplier_name") or "Deccan Organics Pvt. Ltd.",
+                    "TFPL-SHA-26132A",
+                    "GRN-4418_Deccan_Paracetamol_CoA.pdf",
+                    f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                    demo_report.get("verdict") or "QUARANTINE / REJECT (OOS)",
+                    demo_report.get("verdict_code") or "RED",
+                    "ephemeral_purged",
+                    _fmt_ist(created_dt),
+                    json.dumps(demo_coa, ensure_ascii=False),
+                    json.dumps(spec, ensure_ascii=False),
+                    json.dumps(demo_report, ensure_ascii=False),
+                    "",
+                    json.dumps([
+                        {
+                            "event_type": "verified",
+                            "actor": f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                            "detail": f"CoA verified against MS-TFPL-014: {demo_report.get('verdict')}.",
+                            "timestamp_ist": _fmt_ist(created_dt),
+                        },
+                        {
+                            "event_type": "pdf_purged",
+                            "actor": "SpecGuard Zero-Retention Engine",
+                            "detail": "Source PDF purged immediately after verification.",
+                            "timestamp_ist": _fmt_ist(created_dt),
+                        },
+                    ], ensure_ascii=False),
+                ),
+            )
+
+            if clean_spec and clean_coa and clean_report:
+                rel_dt = _now_utc() - timedelta(hours=6)
+                rel_esig = {
+                    "signed_by": DEMO_CLIENT_NAME,
+                    "signer_role": DEMO_CLIENT_ROLE,
+                    "meaning": "QA Release Approval (21 CFR Part 11)",
+                    "signed_at_ist": _fmt_ist(rel_dt),
+                    "signature_hash": "CFR11-TFPL9982A1C0",
+                    "comment": "All parameters & ICH declarations verified; released to Plant 2 Dispensing.",
+                }
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO batch_packets (
+                        audit_id, tenant_id, spec_id, material_name, spec_code, batch_no, supplier_name,
+                        doc_sha256, source, reviewer, verdict, verdict_code, pdf_retention_mode,
+                        created_at_ist, coa_json, spec_json, report_json, e_signature_json, events_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "AUD-TFPL-02",
+                        DEMO_CLIENT_TENANT_ID,
+                        clean_spec.get("spec_id", "mcc_ph102_excipient"),
+                        clean_coa.get("material_name") or "Microcrystalline Cellulose PH-102",
+                        clean_spec.get("spec_code") or "MS-EXC-029",
+                        clean_coa.get("batch_no") or "MCC-26-884",
+                        clean_coa.get("supplier_name") or "Gujarat Excipients Ltd.",
+                        "TFPL-SHA-88400B",
+                        "GRN-4421_GujaratExc_MCC102_CoA.pdf",
+                        f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                        clean_report.get("verdict") or "APPROVED FOR RELEASE",
+                        clean_report.get("verdict_code") or "GREEN",
+                        "ephemeral_purged",
+                        _fmt_ist(rel_dt),
+                        json.dumps(clean_coa, ensure_ascii=False),
+                        json.dumps(clean_spec, ensure_ascii=False),
+                        json.dumps(clean_report, ensure_ascii=False),
+                        json.dumps(rel_esig, ensure_ascii=False),
+                        json.dumps([
+                            {
+                                "event_type": "verified",
+                                "actor": f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                                "detail": f"CoA verified against {clean_spec.get('spec_code')}: APPROVED FOR RELEASE.",
+                                "timestamp_ist": _fmt_ist(rel_dt),
+                            },
+                            {
+                                "event_type": "e_signed",
+                                "actor": f"{DEMO_CLIENT_NAME} ({DEMO_CLIENT_ROLE})",
+                                "detail": "21 CFR Part 11 Electronic Signature applied: QA Release Approval · Hash CFR11-TFPL9982A1C0.",
+                                "timestamp_ist": _fmt_ist(rel_dt),
+                            },
+                        ], ensure_ascii=False),
+                    ),
+                )
+
+    def create_tenant(
+        self,
+        *,
+        company_name: str,
+        full_name: str,
+        email: str,
+        password: str,
+        role: str = "QA / IQC Head",
+        plant_location: str = "",
+    ) -> Dict[str, Any]:
+        norm_email = email.strip().lower()
+        tenant_id = f"ten_{uuid.uuid4().hex[:10]}"
+        ist_now = _fmt_ist()
+        with self._connect() as conn:
+            dup = conn.execute("SELECT 1 FROM tenants WHERE email = ?", (norm_email,)).fetchone()
+            if dup:
+                raise ValueError("An account with this work email already exists. Please sign in instead.")
+            conn.execute(
+                """
+                INSERT INTO tenants (
+                    tenant_id, company_name, plant_location, email, full_name, role,
+                    password_hash, is_demo, created_at_ist
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    tenant_id,
+                    company_name.strip(),
+                    plant_location.strip(),
+                    norm_email,
+                    full_name.strip(),
+                    (role or "QA / IQC Head").strip(),
+                    hash_password(password),
+                    ist_now,
+                ),
+            )
+            row = conn.execute("SELECT * FROM tenants WHERE tenant_id = ?", (tenant_id,)).fetchone()
+        return self._safe_tenant(row)
+
+    def authenticate_tenant(self, email: str, password: str) -> Optional[Dict[str, Any]]:
+        norm_email = (email or "").strip().lower()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM tenants WHERE email = ?", (norm_email,)).fetchone()
+        if not row or not verify_password(password or "", row["password_hash"]):
+            return None
+        return self._safe_tenant(row)
+
+    def get_tenant(self, tenant_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM tenants WHERE tenant_id = ?", (tenant_id,)).fetchone()
+        return self._safe_tenant(row) if row else None
+
+    def create_session(self, tenant_id: str, ttl_hours: int = 168) -> str:
+        token = generate_token()
+        now = _now_utc()
+        exp = now + timedelta(hours=ttl_hours)
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO sessions (token, tenant_id, created_at_utc, expires_at_utc) VALUES (?, ?, ?, ?)",
+                (token, tenant_id, now.isoformat(), exp.isoformat()),
+            )
+        return token
+
+    def get_session_tenant(self, token: Optional[str]) -> Optional[Dict[str, Any]]:
+        if not token:
+            return None
+        with self._connect() as conn:
+            srow = conn.execute("SELECT tenant_id, expires_at_utc FROM sessions WHERE token = ?", (token,)).fetchone()
+            if not srow:
+                return None
+            try:
+                if _now_utc() > datetime.fromisoformat(srow["expires_at_utc"]):
+                    conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                    return None
+            except Exception:
+                pass
+            trow = conn.execute("SELECT * FROM tenants WHERE tenant_id = ?", (srow["tenant_id"],)).fetchone()
+        return self._safe_tenant(trow) if trow else None
+
+    def delete_session(self, token: Optional[str]) -> None:
+        if not token:
+            return
+        with self._connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+    def list_tenants(self) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM tenants ORDER BY is_demo DESC, created_at_ist DESC").fetchall()
+            out: List[Dict[str, Any]] = []
+            for r in rows:
+                t = self._safe_tenant(r)
+                tid = t["tenant_id"]
+                t["packet_count"] = conn.execute("SELECT COUNT(*) FROM batch_packets WHERE tenant_id = ?", (tid,)).fetchone()[0]
+                t["chase_count"] = conn.execute("SELECT COUNT(*) FROM vendor_chases WHERE tenant_id = ?", (tid,)).fetchone()[0]
+                t["custom_spec_count"] = conn.execute("SELECT COUNT(*) FROM tenant_specs WHERE tenant_id = ?", (tid,)).fetchone()[0]
+                out.append(t)
+        return out
+
+    def load_tenant_specs(self, tenant_id: str) -> Dict[str, Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT spec_id, spec_json FROM tenant_specs WHERE tenant_id = ?", (tenant_id,)).fetchall()
+        specs: Dict[str, Dict[str, Any]] = {}
+        for r in rows:
+            try:
+                specs[r["spec_id"]] = json.loads(r["spec_json"])
+            except Exception:
+                pass
+        return specs
+
+    def save_tenant_spec(self, tenant_id: str, spec: Dict[str, Any]) -> None:
+        ist_now = _fmt_ist()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO tenant_specs (tenant_id, spec_id, spec_json, updated_at_ist)
+                VALUES (?, ?, ?, ?)
+                """,
+                (tenant_id, spec["spec_id"], json.dumps(spec, ensure_ascii=False), ist_now),
+            )
 
     # ---------------- WALKTHROUGH / DEMO BOOKINGS ----------------
 

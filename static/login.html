@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Workspace Login &amp; Sign Up — SpecGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/static/ui.css" />
+  <style>
+    .auth-hero { background: var(--ink); color: #fff; padding: 48px 0 72px; min-height: calc(100vh - 68px); }
+    .auth-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 480px); gap: 52px; align-items: start; }
+    .auth-hero h1 { font-size: clamp(2.1rem, 3.8vw, 3.1rem); line-height: 1.1; }
+    .auth-hero .lead { color: #d3dedb; font-size: 1.1rem; margin: 14px 0 26px; max-width: 46ch; line-height: 1.5; }
+    .demo-box {
+      background: rgba(18, 56, 224, 0.22); border: 1.5px solid #6c86ff; border-radius: 12px;
+      padding: 20px 22px; margin-bottom: 22px;
+    }
+    .demo-box .eyebrow { font: 600 0.78rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: #93c5fd; margin-bottom: 8px; }
+    .demo-box h2 { font-size: 1.3rem; color: #fff; margin: 0 0 6px; }
+    .demo-box p { color: #d5e1ff; font-size: 0.95rem; margin: 0 0 14px; line-height: 1.48; }
+    .demo-meta {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-bottom: 16px;
+      padding: 12px 14px; border-radius: 8px; background: rgba(7, 15, 29, 0.42); font-size: 0.87rem; color: #e2e8f0;
+    }
+    .demo-meta span { color: #94a3b8; display: block; font-size: 0.76rem; }
+    .demo-meta code { color: #bfdbfe; font-size: 0.84rem; }
+    .btn-demo {
+      width: 100%; padding: 13px 18px; border-radius: 8px; background: #fff; color: #0f172a;
+      font: 700 1rem/1.2 var(--sans); border: none; cursor: pointer; transition: transform 0.12s, background 0.12s;
+    }
+    .btn-demo:hover { background: #e8efff; }
+    .privacy-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 9px; color: #c7d5d2; font-size: 0.94rem; }
+    .privacy-list li::before { content: "✓ "; color: #4ade80; font-weight: 700; }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card-2); padding: 4px; border-radius: 9px; margin-bottom: 20px; border: 1px solid var(--border); }
+    .auth-tab {
+      background: transparent; color: var(--text-2); border: none; border-radius: 7px; padding: 10px 12px;
+      font-weight: 600; font-size: 0.95rem; cursor: pointer;
+    }
+    .auth-tab.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 0.86rem; font-weight: 600; color: var(--text-2); margin-bottom: 5px; }
+    .field input, .field select { width: 100%; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .err-msg { display: none; margin: 12px 0 0; padding: 10px 12px; border-radius: 7px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.9rem; font-weight: 500; }
+    .hint-line { margin-top: 14px; font-size: 0.86rem; color: var(--text-2); text-align: center; }
+    .hint-line a { color: var(--accent); font-weight: 600; }
+    @media (max-width: 960px) { .auth-grid { grid-template-columns: 1fr; gap: 28px; } .demo-meta, .two-col { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="in">
+    <a href="/" class="brand"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1238e0"/><path d="M9 11h16M9 23h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12 17.2l3.4 3.2 6.8-7" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>SpecGuard AI</a>
+    <div style="margin-left:auto; display:flex; gap:18px; align-items:center;">
+      <a href="/" class="top-link">Public Demo Sandbox</a>
+      <a href="/security" class="top-link">Security &amp; NDA</a>
+      <a href="/book" class="top-link">Book walkthrough</a>
+    </div>
+  </div></header>
+
+  <main>
+    <section class="auth-hero"><div class="in auth-grid">
+      <div>
+        <h1>Test your real supplier CoAs in a private plant workspace.</h1>
+        <p class="lead">Keep your internal Master Specs, supplier certificates, vendor chases, and 21 CFR Part 11 audit packets completely isolated from the public demo view.</p>
+
+        <div class="demo-box">
+          <div class="eyebrow">Live Client Walkthrough · Sample Plant Account</div>
+          <h2>Taloja Formulations Pvt. Ltd. — Plant 2</h2>
+          <p>Preview an active pharma QA workspace pre-loaded with a customized strict Plant 2 Master Spec (<code>MS-TFPL-014</code>), an open vendor chase, and signed/quarantined disposition packets.</p>
+          <div class="demo-meta">
+            <div><span>QA Signatory</span><strong>Dr. Anita Deshmukh (QA Head)</strong></div>
+            <div><span>Plant Site</span><strong>MIDC Taloja, Navi Mumbai</strong></div>
+            <div><span>Demo Email</span><code>demo@taloja-pharma.in</code></div>
+            <div><span>Demo Password</span><code>SpecGuardDemo2026</code></div>
+          </div>
+          <button id="demoLoginBtn" class="btn-demo" onclick="enterDemoClient()">Enter Sample Client Workspace →</button>
+        </div>
+
+        <ul class="privacy-list">
+          <li>Strictly tenant-isolated Master Specs, Vendor Chases &amp; Audit Packets</li>
+          <li>Zero-Retention Mode enabled by default — uploaded PDFs purged right after check</li>
+          <li>1-page Mutual NDA ready at <a href="/nda" style="color:#93c5fd;">specguard /nda</a></li>
+        </ul>
+      </div>
+
+      <div class="sheet">
+        <div class="auth-tabs" role="tablist">
+          <button id="tabSignupBtn" class="auth-tab active" onclick="setMode('signup')">Create private workspace</button>
+          <button id="tabLoginBtn" class="auth-tab" onclick="setMode('login')">Client sign in</button>
+        </div>
+
+        <!-- SIGN UP FORM -->
+        <form id="signupForm" onsubmit="submitSignup(event)">
+          <div class="field">
+            <label for="suCompany">Plant / Company Name *</label>
+            <input id="suCompany" type="text" required placeholder="e.g. Sahyadri Pharma Formulations Pvt. Ltd." />
+          </div>
+          <div class="field">
+            <label for="suLocation">Plant Location (optional)</label>
+            <input id="suLocation" type="text" placeholder="e.g. MIDC Taloja / Ankleshwar / Baddi" />
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <label for="suName">Your Name *</label>
+              <input id="suName" type="text" required placeholder="e.g. Rajesh Kulkarni" />
+            </div>
+            <div class="field">
+              <label for="suRole">Role</label>
+              <select id="suRole">
+                <option value="QA / IQC Head">QA / IQC Head</option>
+                <option value="QC Manager">QC Manager</option>
+                <option value="QA Executive">QA Executive</option>
+                <option value="Regulatory Affairs">Regulatory Affairs</option>
+                <option value="Plant Head / Director">Plant Head / Director</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="suEmail">Work Email *</label>
+            <input id="suEmail" type="email" required placeholder="rajesh@yourplant.com" />
+          </div>
+          <div class="field">
+            <label for="suPass">Password (min 6 characters) *</label>
+            <input id="suPass" type="password" required minlength="6" placeholder="Create a workspace password" />
+          </div>
+          <button id="suSubmitBtn" type="submit" class="btn-wide" style="margin-top:6px;">Create Private Workspace &amp; Enter</button>
+          <div id="suErr" class="err-msg"></div>
+          <p class="hint-line">Your uploaded CoAs and Master Specs will only be visible inside your company workspace.</p>
+        </form>
+
+        <!-- LOGIN FORM -->
+        <form id="loginForm" style="display:none;" onsubmit="submitLogin(event)">
+          <div class="field">
+            <label for="liEmail">Work Email *</label>
+            <input id="liEmail" type="email" required placeholder="demo@taloja-pharma.in" />
+          </div>
+          <div class="field">
+            <label for="liPass">Password *</label>
+            <input id="liPass" type="password" required placeholder="Enter your password" />
+          </div>
+          <button id="liSubmitBtn" type="submit" class="btn-wide" style="margin-top:6px;">Sign In to Workspace</button>
+          <div id="liErr" class="err-msg"></div>
+          <p class="hint-line">
+            Just testing? <a href="#" onclick="enterDemoClient(); return false;">Use 1-click Sample Client Login</a> or <a href="#" onclick="setMode('signup'); return false;">create your own free workspace</a>.
+          </p>
+        </form>
+      </div>
+    </div></section>
+  </main>
+
+  <script>
+    function setMode(mode) {
+      const isSu = mode === "signup";
+      document.getElementById("signupForm").style.display = isSu ? "block" : "none";
+      document.getElementById("loginForm").style.display = isSu ? "none" : "block";
+      document.getElementById("tabSignupBtn").classList.toggle("active", isSu);
+      document.getElementById("tabLoginBtn").classList.toggle("active", !isSu);
+      document.getElementById("suErr").style.display = "none";
+      document.getElementById("liErr").style.display = "none";
+    }
+
+    function showErr(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    async function submitSignup(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("suSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Creating isolated workspace...";
+      document.getElementById("suErr").style.display = "none";
+      try {
+        const res = await fetch("/v1/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            company_name: document.getElementById("suCompany").value.trim(),
+            plant_location: document.getElementById("suLocation").value.trim(),
+            full_name: document.getElementById("suName").value.trim(),
+            role: document.getElementById("suRole").value,
+            email: document.getElementById("suEmail").value.trim(),
+            password: document.getElementById("suPass").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Signup failed.");
+        window.location.href = "/";
+      } catch (e) {
+        showErr("suErr", e.message);
+        btn.disabled = false;
+        btn.textContent = "Create Private Workspace & Enter";
+      }
+    }
+
+    async function submitLogin(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("liSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      document.getElementById("liErr").style.display = "none";
+      try {
+        const res = await fetch("/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("liEmail").value.trim(),
+            password: document.getElementById("liPass").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Login failed.");
+        window.location.href = "/";
+      } catch (e) {
+        showErr("liErr", e.message);
+        btn.disabled = false;
+        btn.textContent = "Sign In to Workspace";
+      }
+    }
+
+    async function enterDemoClient() {
+      const btn = document.getElementById("demoLoginBtn");
+      btn.disabled = true;
+      btn.textContent = "Opening Taloja Formulations workspace...";
+      try {
+        const res = await fetch("/v1/auth/demo-login", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not start sample client session.");
+        window.location.href = "/";
+      } catch (e) {
+        alert(e.message);
+        btn.disabled = false;
+        btn.textContent = "Enter Sample Client Workspace →";
+      }
+    }
+
+    // Default to Login tab on /login (unless ?mode=signup or /signup)
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname === "/signup" || params.get("mode") === "signup") {
+      setMode("signup");
+    } else {
+      setMode("login");
+    }
+  </script>
+</body>
+</html>

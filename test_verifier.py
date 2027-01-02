@@ -268,9 +268,87 @@ with tempfile.TemporaryDirectory() as tmpdir:
             "monthly_coas": "50 – 200 / month",
         })
         assert bk_post.status_code == 200 and bk_post.json()["booking"]["booking_id"].startswith("BOOK-")
-        # Unauthenticated GET /v1/bookings must be rejected (401)
+        # Unauthenticated GET /v1/bookings and /v1/admin/overview must be rejected (401)
         assert client.get("/v1/bookings").status_code == 401
+        assert client.get("/v1/admin/overview").status_code == 401
+
+        # 6. Multi-tenant Client Login, Sample Client Demo, Self-Serve Signup, Strict Isolation & Admin Console
+        assert client.get("/login").status_code == 200 and "Enter Sample Client Workspace" in client.get("/login").text
+        assert client.get("/signup").status_code == 200
+        assert client.get("/admin").status_code == 200 and "SpecGuard Founder Admin" in client.get("/admin").text
+
+        # Seed sample client into temp store & test 1-click demo login
+        demo_res = client.post("/v1/auth/demo-login")
+        assert demo_res.status_code == 200, demo_res.text
+        me_demo = client.get("/v1/auth/me").json()
+        assert me_demo["authenticated"] is True and me_demo["tenant"]["company_name"] == "Taloja Formulations Pvt. Ltd.", me_demo
+        demo_specs = [s["spec_id"] for s in client.get("/v1/specs").json()["specs"]]
+        assert "tfpl_paracetamol_strict" in demo_specs, demo_specs
+        demo_chases = [c["case_id"] for c in client.get("/v1/chases").json()["chases"]]
+        assert "CHASE-TFPL-01" in demo_chases and case_id not in demo_chases, demo_chases
+
+        # Create a brand new private plant workspace via self-serve signup
+        su_res = client.post("/v1/auth/signup", json={
+            "company_name": "Sahyadri Formulations Pvt. Ltd.",
+            "plant_location": "MIDC Tarapur",
+            "full_name": "Vikram Joshi",
+            "role": "QA Head",
+            "email": "vikram@sahyadri-pharma.test",
+            "password": "StrongPassword123",
+        })
+        assert su_res.status_code == 200, su_res.text
+        # Save a private Master Spec and run a verification inside Sahyadri's workspace
+        sp_save = client.post("/v1/specs", json={
+            "spec_id": "sahyadri_private_api",
+            "material_name": "Sahyadri Confidential API",
+            "spec_code": "MS-SAH-001",
+            "params": [{"key": "assay", "label": "Assay", "unit": "%", "min_val": 99.0, "max_val": 101.0}],
+        })
+        assert sp_save.status_code == 200, sp_save.text
+        sah_ver = client.post("/v1/verify-demo/mcc_clean_release")
+        assert sah_ver.status_code == 200
+        sah_aid = sah_ver.json()["audit"]["audit_id"]
+        assert client.get(f"/v1/packets/{sah_aid}").status_code == 200
+
+        # Sign out -> Public Sandbox must NOT see Sahyadri's private spec, audit log, or packet (403!)
+        client.post("/v1/auth/logout")
+        assert client.get("/v1/auth/me").json()["authenticated"] is False
+        pub_specs = [s["spec_id"] for s in client.get("/v1/specs").json()["specs"]]
+        assert "sahyadri_private_api" not in pub_specs and "tfpl_paracetamol_strict" not in pub_specs, pub_specs
+        assert client.get(f"/v1/packets/{sah_aid}").status_code == 403
+
+        # Sample Client (demo_taloja) must also be blocked (403) from reading Sahyadri's private packet
+        client.post("/v1/auth/demo-login")
+        assert client.get(f"/v1/packets/{sah_aid}").status_code == 403
+        client.post("/v1/auth/logout")
+
+        # Sign back in as Sahyadri with email + password -> regains access
+        li_res = client.post("/v1/auth/login", json={"email": "vikram@sahyadri-pharma.test", "password": "StrongPassword123"})
+        assert li_res.status_code == 200, li_res.text
+        assert "sahyadri_private_api" in [s["spec_id"] for s in client.get("/v1/specs").json()["specs"]]
+        assert client.get(f"/v1/packets/{sah_aid}").status_code == 200
+        client.post("/v1/auth/logout")
+
+        # Admin Console login -> sees all tenants, bookings, packets, and can view any packet at 0 credits
+        import os
+        orig_tok = os.environ.get("SPECGUARD_ADMIN_TOKEN")
+        os.environ["SPECGUARD_ADMIN_TOKEN"] = "test-admin-secret-99"
+        try:
+            assert client.post("/v1/admin/login", json={"token": "wrong"}).status_code == 401
+            assert client.post("/v1/admin/login", json={"token": "test-admin-secret-99"}).status_code == 200
+            ov = client.get("/v1/admin/overview")
+            assert ov.status_code == 200, ov.text
+            ov_json = ov.json()
+            assert ov_json["stats"]["total_tenants"] >= 2
+            assert ov_json["stats"]["signup_tenants"] == 1
+            assert ov_json["stats"]["total_bookings"] == 1
+            assert client.get(f"/v1/packets/{sah_aid}").status_code == 200
+        finally:
+            if orig_tok is None:
+                os.environ.pop("SPECGUARD_ADMIN_TOKEN", None)
+            else:
+                os.environ["SPECGUARD_ADMIN_TOKEN"] = orig_tok
     finally:
         specguard_app.chase_store = orig_store
 
-print("All SpecGuard verifier + silent looser-spec + vendor chase + packet + security + booking tests PASSED!")
+print("All SpecGuard verifier + silent looser-spec + vendor chase + packet + security + booking + multi-tenant auth + admin tests PASSED!")

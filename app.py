@@ -12,13 +12,24 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from PIL import Image
 
+from engine.auth import (
+    ADMIN_COOKIE_NAME,
+    DEMO_CLIENT_COMPANY,
+    DEMO_CLIENT_EMAIL,
+    DEMO_CLIENT_LOCATION,
+    DEMO_CLIENT_NAME,
+    DEMO_CLIENT_ROLE,
+    DEMO_CLIENT_TENANT_ID,
+    PUBLIC_TENANT_ID,
+    SESSION_COOKIE_NAME,
+)
 from engine.chases import ChaseStore, build_demo_corrected_coa
 from engine.extractor import CoAExtractor
 from engine.packets import render_disposition_packet_html
@@ -59,12 +70,19 @@ extractor = CoAExtractor()
 spec_builder = SpecBuilder(extractor)
 chase_store = ChaseStore(DB_FILE)
 
-# Seed 1 realistic open vendor chase on fresh DB so the Vendor Chases dashboard works immediately
+# Seed public sandbox chase + Sample Enterprise Client workspace (Taloja Formulations Pvt. Ltd.)
 try:
     _d = DEMO_COA_CASES["paracetamol_vendor_trap"]
     _sp = DEFAULT_MASTER_SPECS[_d["spec_id"]]
     _rep = verify_coa_against_spec(_d["coa"], _sp, HISTORICAL_BATCHES.get(_d["spec_id"], []), _d.get("iqc_bundle"))
     chase_store.seed_demo_if_empty(_sp, _d["coa"], _rep)
+
+    _d_clean = DEMO_COA_CASES["mcc_clean_release"]
+    _sp_clean = DEFAULT_MASTER_SPECS[_d_clean["spec_id"]]
+    _rep_clean = verify_coa_against_spec(
+        _d_clean["coa"], _sp_clean, HISTORICAL_BATCHES.get(_d_clean["spec_id"], []), _d_clean.get("iqc_bundle")
+    )
+    chase_store.ensure_demo_client(_sp, _d["coa"], _rep, _sp_clean, _d_clean["coa"], _rep_clean)
 except Exception:
     pass
 
@@ -73,36 +91,76 @@ def _now_ist() -> str:
     return datetime.now(IST_TZ).strftime("%Y-%m-%d %H:%M:%S IST")
 
 
-def _load_specs() -> Dict[str, Dict[str, Any]]:
+def _resolve_tenant(request: Request) -> Tuple[str, Optional[Dict[str, Any]]]:
+    tok = request.cookies.get(SESSION_COOKIE_NAME)
+    if tok:
+        tenant = chase_store.get_session_tenant(tok)
+        if tenant:
+            return tenant["tenant_id"], tenant
+    return PUBLIC_TENANT_ID, None
+
+
+def _is_admin(request: Request) -> bool:
+    expected = (os.environ.get("SPECGUARD_ADMIN_TOKEN") or "").strip()
+    if not expected:
+        return False
+    provided = (
+        request.headers.get("X-Admin-Token")
+        or request.query_params.get("token")
+        or request.cookies.get(ADMIN_COOKIE_NAME)
+        or ""
+    ).strip()
+    return bool(provided and provided == expected)
+
+
+def _set_session_cookie(resp: Response, token: str) -> None:
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=7 * 24 * 3600,
+        path="/",
+    )
+
+
+def _load_specs(tenant_id: str = PUBLIC_TENANT_ID) -> Dict[str, Dict[str, Any]]:
     specs = json.loads(json.dumps(DEFAULT_MASTER_SPECS))
-    if SPECS_FILE.is_file():
+    if tenant_id == PUBLIC_TENANT_ID and SPECS_FILE.is_file():
         try:
             custom = json.loads(SPECS_FILE.read_text(encoding="utf-8"))
             if isinstance(custom, dict):
                 specs.update(custom)
         except Exception:
             pass
+    try:
+        specs.update(chase_store.load_tenant_specs(tenant_id))
+    except Exception:
+        pass
     return specs
 
 
-def _save_spec(spec: Dict[str, Any]) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    existing: Dict[str, Any] = {}
-    if SPECS_FILE.is_file():
-        try:
-            existing = json.loads(SPECS_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            existing = {}
-    existing[spec["spec_id"]] = spec
-    tmp = SPECS_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(SPECS_FILE)
+def _save_spec(spec: Dict[str, Any], tenant_id: str = PUBLIC_TENANT_ID) -> None:
+    chase_store.save_tenant_spec(tenant_id, spec)
+    if tenant_id == PUBLIC_TENANT_ID:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        existing: Dict[str, Any] = {}
+        if SPECS_FILE.is_file():
+            try:
+                existing = json.loads(SPECS_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                existing = {}
+        existing[spec["spec_id"]] = spec
+        tmp = SPECS_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(SPECS_FILE)
 
 
-def _append_audit(entry: Dict[str, Any]) -> Dict[str, Any]:
+def _append_audit(entry: Dict[str, Any], tenant_id: str = PUBLIC_TENANT_ID) -> Dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     record = {
         "audit_id": entry.get("audit_id") or f"AUD-{uuid.uuid4().hex[:8].upper()}",
+        "tenant_id": entry.get("tenant_id") or tenant_id or PUBLIC_TENANT_ID,
         "timestamp_ist": _now_ist(),
         "event_type": entry.get("event_type") or "verification",
         **entry,
@@ -115,8 +173,8 @@ def _append_audit(entry: Dict[str, Any]) -> Dict[str, Any]:
     return record
 
 
-def _read_audit_rows() -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
-    """Returns (verification_rows_newest_first, esign_map_by_audit_id)."""
+def _read_audit_rows(tenant_id: Optional[str] = PUBLIC_TENANT_ID) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+    """Returns (verification_rows_newest_first, esign_map_by_audit_id) scoped to tenant_id (or all if None)."""
     verify_rows: List[Dict[str, Any]] = []
     esign_by_id: Dict[str, Dict[str, Any]] = {}
     if AUDIT_FILE.is_file():
@@ -133,12 +191,28 @@ def _read_audit_rows() -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]
                 if target:
                     esign_by_id[target] = row.get("e_signature") or {}
             else:
-                verify_rows.append(row)
+                row_tid = row.get("tenant_id") or PUBLIC_TENANT_ID
+                if tenant_id is None or row_tid == tenant_id:
+                    verify_rows.append(row)
+    seen_ids = set()
     for r in verify_rows:
         aid = r.get("audit_id")
-        if aid and aid in esign_by_id:
-            r["e_signature"] = esign_by_id[aid]
+        if aid:
+            seen_ids.add(aid)
+            if aid in esign_by_id:
+                r["e_signature"] = esign_by_id[aid]
     verify_rows.reverse()
+
+    # Merge any SQLite packets (e.g. seeded plant packets) not present in JSONL
+    try:
+        for pkt in chase_store.list_packets(tenant_id=tenant_id, limit=50):
+            if pkt["audit_id"] not in seen_ids:
+                if pkt["audit_id"] in esign_by_id and not pkt.get("e_signature"):
+                    pkt["e_signature"] = esign_by_id[pkt["audit_id"]]
+                verify_rows.append(pkt)
+    except Exception:
+        pass
+    verify_rows.sort(key=lambda x: str(x.get("timestamp_ist") or ""), reverse=True)
     return verify_rows, esign_by_id
 
 
@@ -253,6 +327,24 @@ class DemoBookingRequest(BaseModel):
     notes: str = ""
 
 
+class SignupRequest(BaseModel):
+    company_name: str
+    full_name: str
+    email: str
+    password: str
+    role: str = "QA / IQC Head"
+    plant_location: str = ""
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AdminLoginRequest(BaseModel):
+    token: str
+
+
 class SpecUpdateRequest(BaseModel):
     spec_id: str
     material_name: str
@@ -328,6 +420,163 @@ def book_walkthrough_page():
     return HTMLResponse(html_txt)
 
 
+@app.get("/login", response_class=HTMLResponse)
+@app.get("/signup", response_class=HTMLResponse)
+def login_page():
+    return HTMLResponse((BASE_DIR / "static" / "login.html").read_text(encoding="utf-8"))
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_portal_page():
+    return HTMLResponse((BASE_DIR / "static" / "admin.html").read_text(encoding="utf-8"))
+
+
+# ---------------- MULTI-TENANT CLIENT AUTHENTICATION ----------------
+
+@app.get("/v1/auth/me")
+def auth_me(request: Request):
+    tid, tenant = _resolve_tenant(request)
+    return {
+        "authenticated": bool(tenant),
+        "tenant_id": tid,
+        "tenant": tenant,
+        "demo_client_preview": {
+            "company_name": DEMO_CLIENT_COMPANY,
+            "plant_location": DEMO_CLIENT_LOCATION,
+            "full_name": DEMO_CLIENT_NAME,
+            "role": DEMO_CLIENT_ROLE,
+            "email": DEMO_CLIENT_EMAIL,
+        },
+    }
+
+
+@app.post("/v1/auth/signup")
+def auth_signup(req: SignupRequest):
+    company = (req.company_name or "").strip()
+    full_name = (req.full_name or "").strip()
+    email = (req.email or "").strip().lower()
+    password = req.password or ""
+    if len(company) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your plant or company name.")
+    if len(full_name) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your full name.")
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid work email.")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    try:
+        tenant = chase_store.create_tenant(
+            company_name=company,
+            full_name=full_name,
+            email=email,
+            password=password,
+            role=req.role,
+            plant_location=req.plant_location,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    token = chase_store.create_session(tenant["tenant_id"])
+    resp = JSONResponse({"status": "SIGNED_UP", "tenant": tenant})
+    _set_session_cookie(resp, token)
+    return resp
+
+
+@app.post("/v1/auth/login")
+def auth_login(req: LoginRequest):
+    tenant = chase_store.authenticate_tenant(req.email, req.password)
+    if not tenant:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    token = chase_store.create_session(tenant["tenant_id"])
+    resp = JSONResponse({"status": "LOGGED_IN", "tenant": tenant})
+    _set_session_cookie(resp, token)
+    return resp
+
+
+@app.post("/v1/auth/demo-login")
+def auth_demo_login():
+    tenant = chase_store.get_tenant(DEMO_CLIENT_TENANT_ID)
+    if not tenant:
+        _d = DEMO_COA_CASES["paracetamol_vendor_trap"]
+        _sp = DEFAULT_MASTER_SPECS[_d["spec_id"]]
+        _rep = verify_coa_against_spec(_d["coa"], _sp, HISTORICAL_BATCHES.get(_d["spec_id"], []), _d.get("iqc_bundle"))
+        _dc = DEMO_COA_CASES["mcc_clean_release"]
+        _spc = DEFAULT_MASTER_SPECS[_dc["spec_id"]]
+        _repc = verify_coa_against_spec(_dc["coa"], _spc, HISTORICAL_BATCHES.get(_dc["spec_id"], []), _dc.get("iqc_bundle"))
+        chase_store.ensure_demo_client(_sp, _d["coa"], _rep, _spc, _dc["coa"], _repc)
+        tenant = chase_store.get_tenant(DEMO_CLIENT_TENANT_ID)
+    if not tenant:
+        raise HTTPException(status_code=500, detail="Sample client workspace could not be initialized.")
+    token = chase_store.create_session(tenant["tenant_id"])
+    resp = JSONResponse({"status": "LOGGED_IN", "tenant": tenant})
+    _set_session_cookie(resp, token)
+    return resp
+
+
+@app.post("/v1/auth/logout")
+def auth_logout(request: Request):
+    chase_store.delete_session(request.cookies.get(SESSION_COOKIE_NAME))
+    resp = JSONResponse({"status": "LOGGED_OUT"})
+    resp.delete_cookie(SESSION_COOKIE_NAME, path="/")
+    return resp
+
+
+# ---------------- ADMIN PORTAL API ----------------
+
+@app.post("/v1/admin/login")
+def admin_login(req: AdminLoginRequest):
+    expected = (os.environ.get("SPECGUARD_ADMIN_TOKEN") or "").strip()
+    if not expected or (req.token or "").strip() != expected:
+        raise HTTPException(status_code=401, detail="Invalid admin token.")
+    resp = JSONResponse({"status": "ADMIN_AUTHENTICATED"})
+    resp.set_cookie(
+        key=ADMIN_COOKIE_NAME,
+        value=expected,
+        httponly=True,
+        samesite="lax",
+        max_age=24 * 3600,
+        path="/",
+    )
+    return resp
+
+
+@app.post("/v1/admin/logout")
+def admin_logout():
+    resp = JSONResponse({"status": "ADMIN_LOGGED_OUT"})
+    resp.delete_cookie(ADMIN_COOKIE_NAME, path="/")
+    return resp
+
+
+@app.get("/v1/admin/overview")
+def admin_overview(request: Request):
+    if not _is_admin(request):
+        raise HTTPException(status_code=401, detail="Admin authentication required.")
+    tenants = chase_store.list_tenants()
+    bookings = chase_store.list_bookings()
+    packets = chase_store.list_packets(tenant_id=None, limit=100)
+    all_audit, _ = _read_audit_rows(tenant_id=None)
+    cached_files = len(list(CACHE_DIR.glob("coa_*.json"))) if CACHE_DIR.is_dir() else 0
+    api_calls = sum(1 for r in all_audit if r.get("cached") is False)
+    cache_hits = sum(1 for r in all_audit if r.get("cached") is True)
+    tenant_names = {t["tenant_id"]: t["company_name"] for t in tenants}
+    tenant_names[PUBLIC_TENANT_ID] = "Public Demo Sandbox"
+    for p in packets:
+        p["workspace_name"] = tenant_names.get(p.get("tenant_id") or PUBLIC_TENANT_ID, p.get("tenant_id"))
+    return {
+        "stats": {
+            "total_tenants": len(tenants),
+            "signup_tenants": sum(1 for t in tenants if not t.get("is_demo")),
+            "total_bookings": len(bookings),
+            "total_packets": len(packets),
+            "cached_files": cached_files,
+            "api_calls_logged": api_calls,
+            "cache_hits_logged": cache_hits,
+        },
+        "tenants": tenants,
+        "bookings": bookings,
+        "packets": packets,
+    }
+
+
 @app.post("/v1/book")
 def create_walkthrough_booking(req: DemoBookingRequest):
     name = (req.full_name or "").strip()
@@ -352,18 +601,20 @@ def create_walkthrough_booking(req: DemoBookingRequest):
 
 @app.get("/v1/bookings")
 def list_walkthrough_bookings(request: Request):
-    expected = (os.environ.get("SPECGUARD_ADMIN_TOKEN") or "").strip()
-    provided = (request.headers.get("X-Admin-Token") or request.query_params.get("token") or "").strip()
-    if not expected or provided != expected:
+    if not _is_admin(request):
         raise HTTPException(status_code=401, detail="Admin token required.")
     return {"bookings": chase_store.list_bookings()}
 
 
 @app.get("/v1/packets/{audit_id}", response_class=HTMLResponse)
-def get_disposition_packet(audit_id: str, autoprint: int = 0):
+def get_disposition_packet(audit_id: str, request: Request, autoprint: int = 0):
     packet = chase_store.get_packet(audit_id)
     if not packet:
         raise HTTPException(status_code=404, detail="Audit & Disposition Packet not found for this record.")
+    tid, _ = _resolve_tenant(request)
+    pkt_tid = packet.get("tenant_id") or PUBLIC_TENANT_ID
+    if pkt_tid != PUBLIC_TENANT_ID and pkt_tid != tid and not _is_admin(request):
+        raise HTTPException(status_code=403, detail="This Audit & Disposition Packet belongs to another plant workspace.")
     return HTMLResponse(render_disposition_packet_html(packet, autoprint=bool(autoprint)))
 
 
@@ -373,18 +624,20 @@ def health():
 
 
 @app.get("/v1/specs")
-def list_specs():
-    specs = _load_specs()
-    return {"specs": list(specs.values())}
+def list_specs(request: Request):
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
+    return {"specs": list(specs.values()), "tenant_id": tid}
 
 
 @app.post("/v1/specs")
-def upsert_spec(req: SpecUpdateRequest):
-    specs = _load_specs()
+def upsert_spec(req: SpecUpdateRequest, request: Request):
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
     existing = specs.get(req.spec_id, {})
     merged = {**existing, **{k: v for k, v in req.model_dump().items() if v is not None and k != "approved_by"}}
     merged = normalize_spec_dict(merged, fallback_id=req.spec_id)
-    _save_spec(merged)
+    _save_spec(merged, tenant_id=tid)
     if req.approved_by:
         _append_audit({
             "source": "spec_studio",
@@ -398,7 +651,7 @@ def upsert_spec(req: SpecUpdateRequest):
             "verdict_code": "GREEN",
             "oos": 0,
             "oot": 0,
-        })
+        }, tenant_id=tid)
     return {"status": "saved", "spec": merged}
 
 
@@ -422,10 +675,11 @@ def ingest_rms_spec(req: SpecIngestRequest):
 
 
 @app.post("/v1/specs/chat")
-def chat_build_spec(req: SpecChatRequest):
+def chat_build_spec(req: SpecChatRequest, request: Request):
+    tid, _ = _resolve_tenant(request)
     cur = req.current_spec
     if cur is None and req.spec_id:
-        cur = _load_specs().get(req.spec_id)
+        cur = _load_specs(tid).get(req.spec_id)
     try:
         res = spec_builder.chat_edit_spec(req.instruction, cur)
     except ValueError as exc:
@@ -451,15 +705,20 @@ def list_demos():
 
 
 @app.post("/v1/verify-demo/{demo_id}")
-def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str = "QA Reviewer"):
+def verify_demo(demo_id: str, request: Request, spec_id: Optional[str] = None, reviewer_name: str = "QA Reviewer"):
+    tid, tenant = _resolve_tenant(request)
     demo = DEMO_COA_CASES.get(demo_id)
     if not demo:
         raise HTTPException(status_code=404, detail="Demo case not found.")
-    specs = _load_specs()
+    specs = _load_specs(tid)
     eff_spec_id = spec_id or demo["spec_id"]
     spec = specs.get(eff_spec_id)
     if not spec:
         raise HTTPException(status_code=404, detail="Master Spec not found.")
+
+    eff_reviewer = reviewer_name
+    if tenant and reviewer_name == "QA Reviewer":
+        eff_reviewer = f"{tenant['full_name']} ({tenant['role']})"
 
     coa = demo["coa"]
     iqc_bundle = demo.get("iqc_bundle") or {}
@@ -468,7 +727,7 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
     doc_hash = hashlib.sha256(json.dumps(coa, sort_keys=True).encode("utf-8")).hexdigest()[:16].upper()
     audit_rec = _append_audit({
         "source": f"demo:{demo_id}",
-        "reviewer": reviewer_name,
+        "reviewer": eff_reviewer,
         "spec_id": eff_spec_id,
         "material": coa.get("material_name"),
         "supplier": coa.get("supplier_name"),
@@ -478,7 +737,7 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         "verdict_code": report["verdict_code"],
         "oos": report["counts"]["oos"],
         "oot": report["counts"]["oot"],
-    })
+    }, tenant_id=tid)
     chase_store.save_packet(
         audit=audit_rec,
         coa=coa,
@@ -486,6 +745,7 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
         report=report,
         doc_sha256=doc_hash,
         pdf_retention_mode="ephemeral_purged",
+        tenant_id=tid,
     )
     erp_payload = build_erp_release_payload(coa, spec, report, audit_rec)
     return {
@@ -502,8 +762,9 @@ def verify_demo(demo_id: str, spec_id: Optional[str] = None, reviewer_name: str 
 
 
 @app.post("/v1/verify-upload")
-def verify_upload(req: UploadVerifyRequest):
-    specs = _load_specs()
+def verify_upload(req: UploadVerifyRequest, request: Request):
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
     spec = specs.get(req.spec_id)
     if not spec:
         raise HTTPException(status_code=404, detail="Master Spec not found.")
@@ -525,7 +786,7 @@ def verify_upload(req: UploadVerifyRequest):
         "oot": report["counts"]["oot"],
         "cached": cached,
         "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
-    })
+    }, tenant_id=tid)
     chase_store.save_packet(
         audit=audit_rec,
         coa=extracted_coa,
@@ -533,6 +794,7 @@ def verify_upload(req: UploadVerifyRequest):
         report=report,
         doc_sha256=short_hash,
         pdf_retention_mode="ephemeral_purged" if req.ephemeral_mode else "cached",
+        tenant_id=tid,
     )
     erp_payload = build_erp_release_payload(extracted_coa, spec, report, audit_rec)
     return {
@@ -550,7 +812,8 @@ def verify_upload(req: UploadVerifyRequest):
 
 
 @app.post("/v1/audit/{audit_id}/esign")
-def esign_audit_record(audit_id: str, req: ESignRequest):
+def esign_audit_record(audit_id: str, req: ESignRequest, request: Request):
+    tid, _ = _resolve_tenant(request)
     signer = (req.signer_name or "").strip()
     if len(signer) < 2:
         raise HTTPException(status_code=400, detail="Signer name is required for 21 CFR Part 11 sign-off.")
@@ -572,21 +835,24 @@ def esign_audit_record(audit_id: str, req: ESignRequest):
         "event_type": "esign",
         "target_audit_id": audit_id,
         "e_signature": e_sig,
-    })
+    }, tenant_id=tid)
     chase_store.attach_packet_esign(audit_id, e_sig)
     return {"status": "SIGNED", "audit_id": audit_id, "e_signature": e_sig}
 
 
 @app.get("/v1/scorecards")
-def get_supplier_scorecards():
-    verify_rows, _ = _read_audit_rows()
-    cards = compute_supplier_scorecards(verify_rows, SEED_SUPPLIER_HISTORY)
+def get_supplier_scorecards(request: Request):
+    tid, _ = _resolve_tenant(request)
+    verify_rows, _ = _read_audit_rows(tenant_id=tid)
+    seed = SEED_SUPPLIER_HISTORY if tid in (PUBLIC_TENANT_ID, DEMO_CLIENT_TENANT_ID) else []
+    cards = compute_supplier_scorecards(verify_rows, seed)
     return {"scorecards": cards}
 
 
 @app.post("/v1/supplier/precheck")
-def supplier_precheck(req: SupplierPrecheckRequest):
-    specs = _load_specs()
+def supplier_precheck(req: SupplierPrecheckRequest, request: Request):
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
     spec = specs.get(req.spec_id)
     if not spec:
         raise HTTPException(status_code=404, detail="Buyer Master Spec not found.")
@@ -645,7 +911,7 @@ def supplier_precheck(req: SupplierPrecheckRequest):
         "oos": oos_count,
         "oot": report["counts"]["oot"],
         "cached": cached,
-    })
+    }, tenant_id=tid)
     chase_store.save_packet(
         audit=audit_rec,
         coa=coa,
@@ -653,6 +919,7 @@ def supplier_precheck(req: SupplierPrecheckRequest):
         report=report,
         doc_sha256=doc_hash,
         pdf_retention_mode="ephemeral_purged",
+        tenant_id=tid,
     )
     return {
         "status": "COMPLETED",
@@ -668,19 +935,21 @@ def supplier_precheck(req: SupplierPrecheckRequest):
 
 
 @app.get("/v1/audit-log")
-def get_audit_log():
-    rows, _ = _read_audit_rows()
-    pkt_ids = chase_store.list_packet_ids()
+def get_audit_log(request: Request):
+    tid, _ = _resolve_tenant(request)
+    rows, _ = _read_audit_rows(tenant_id=tid)
+    pkt_ids = chase_store.list_packet_ids(tenant_id=tid)
     for r in rows:
         r["has_packet"] = bool(r.get("audit_id") in pkt_ids)
-    return {"entries": rows[:50]}
+    return {"entries": rows[:50], "tenant_id": tid}
 
 
 # ---------------- VENDOR FOLLOW-UP (CHASE) TRACKER & MAGIC UPLOAD LOOP ----------------
 
 @app.get("/v1/chases")
-def list_vendor_chases(status: Optional[str] = None):
-    return chase_store.list_chases(status_filter=status)
+def list_vendor_chases(request: Request, status: Optional[str] = None):
+    tid, _ = _resolve_tenant(request)
+    return chase_store.list_chases(status_filter=status, tenant_id=tid)
 
 
 @app.get("/v1/chases/{case_id}")
@@ -688,13 +957,15 @@ def get_vendor_chase(case_id: str):
     chase = chase_store.get_chase(case_id)
     if not chase:
         raise HTTPException(status_code=404, detail="Vendor chase case not found.")
-    spec = _load_specs().get(chase["spec_id"])
+    chase_tid = chase.get("tenant_id") or PUBLIC_TENANT_ID
+    spec = _load_specs(chase_tid).get(chase["spec_id"])
     return {"chase": chase, "spec": spec}
 
 
 @app.post("/v1/chases")
 def create_vendor_chase(req: CreateChaseRequest, request: Request):
-    specs = _load_specs()
+    tid, _ = _resolve_tenant(request)
+    specs = _load_specs(tid)
     spec = specs.get(req.spec_id) or {"spec_id": req.spec_id, "material_name": req.material_name, "spec_code": req.spec_code}
     case_id = f"CHASE-{datetime.now(timezone.utc).strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
     base_url = str(request.base_url).rstrip("/")
@@ -743,6 +1014,7 @@ def create_vendor_chase(req: CreateChaseRequest, request: Request):
         due_hours=req.due_hours,
         notes=req.notes,
         case_id_override=case_id,
+        tenant_id=tid,
     )
     _append_audit({
         "event_type": "vendor_chase",
@@ -757,7 +1029,7 @@ def create_vendor_chase(req: CreateChaseRequest, request: Request):
         "verdict_code": "AMBER",
         "oos": 0,
         "oot": 0,
-    })
+    }, tenant_id=tid)
     return {"status": "CREATED", "case_id": case_id, "magic_url": magic_url, "chase": chase}
 
 
@@ -777,6 +1049,7 @@ def update_vendor_chase_status(case_id: str, req: ChaseStatusRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not chase:
         raise HTTPException(status_code=404, detail="Vendor chase case not found.")
+    chase_tid = chase.get("tenant_id") or PUBLIC_TENANT_ID
     if req.status == "resolved":
         _append_audit({
             "event_type": "vendor_chase",
@@ -791,7 +1064,7 @@ def update_vendor_chase_status(case_id: str, req: ChaseStatusRequest):
             "verdict_code": "GREEN",
             "oos": 0,
             "oot": 0,
-        })
+        }, tenant_id=chase_tid)
     return {"status": "UPDATED", "chase": chase}
 
 
@@ -800,7 +1073,8 @@ def submit_revised_coa_for_chase(case_id: str, req: ChaseRevisedSubmitRequest):
     chase = chase_store.get_chase(case_id)
     if not chase:
         raise HTTPException(status_code=404, detail="Vendor chase case not found.")
-    specs = _load_specs()
+    chase_tid = chase.get("tenant_id") or PUBLIC_TENANT_ID
+    specs = _load_specs(chase_tid)
     spec = specs.get(chase["spec_id"])
     if not spec:
         raise HTTPException(status_code=404, detail="Buyer Master Spec not found.")
@@ -850,7 +1124,7 @@ def submit_revised_coa_for_chase(case_id: str, req: ChaseRevisedSubmitRequest):
         "oot": report["counts"]["oot"],
         "cached": cached,
         "pdf_retention_mode": "ephemeral_purged" if req.ephemeral_mode else "cached",
-    })
+    }, tenant_id=chase_tid)
     chase_store.save_packet(
         audit=audit_rec,
         coa=coa,
@@ -858,6 +1132,7 @@ def submit_revised_coa_for_chase(case_id: str, req: ChaseRevisedSubmitRequest):
         report=report,
         doc_sha256=doc_hash,
         pdf_retention_mode="ephemeral_purged" if req.ephemeral_mode else "cached",
+        tenant_id=chase_tid,
     )
     updated_chase = chase_store.attach_revised_verification(
         case_id=case_id,
